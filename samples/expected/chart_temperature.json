@@ -1,0 +1,53 @@
+{
+  "types": [
+    "chart"
+  ],
+  "text": [
+    "Mean temperature over time",
+    "Series A",
+    "Series B",
+    "30",
+    "Temperature (\u00b0C)",
+    "20",
+    "10",
+    "10",
+    "20",
+    "25",
+    "30",
+    "15",
+    "0",
+    "5",
+    "Time (minutes)"
+  ],
+  "tables": [],
+  "relationships": [],
+  "uncertainties": 1,
+  "chart": {
+    "type": "line",
+    "title": "Mean temperature over time",
+    "x": [
+      "Time (minutes)",
+      [
+        "0",
+        "5",
+        "10",
+        "15",
+        "20",
+        "25",
+        "30"
+      ]
+    ],
+    "y": [
+      "Temperature (\u00b0C)",
+      [
+        "10",
+        "20",
+        "30"
+      ]
+    ],
+    "series": [
+      "Series A",
+      "Series B"
+    ]
+  }
+}

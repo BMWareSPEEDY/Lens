@@ -1,0 +1,150 @@
+# Local Vision Bridge
+
+Turn a screenshot, diagram, chart, worksheet or document into structured,
+AI-ready Markdown — without uploading the image.
+
+Local Vision Bridge is a macOS desktop utility. You give it an image; it gives
+you text, tables, chart structure and labelled relationships as Markdown you
+paste into any text-only AI chat. OCR, layout analysis and structure
+reconstruction all run on your machine.
+
+![The worksheet sample analysed locally](docs/assets/worksheet.png)
+
+## Status
+
+Working MVP, developed against the four bundled samples.
+
+| Sample | Detected as | Structure recovered | Time (M5 Pro) |
+| --- | --- | --- | --- |
+| `diagram_plant_cell.png` | Diagram (85%) | 6 label→shape links (5 observed, 1 candidate), 1 containment | ~0.33 s |
+| `chart_temperature.png` | Chart (100%) | line chart, axis titles and ticks, legend→colour, 2 trends | ~0.30 s |
+| `worksheet_science.png` | Worksheet + Table (71%) | 5×3 table reconstructed exactly, 26 text lines in order | ~0.43 s |
+| `screenshot_error.png` | Screenshot (74%) | terminal text, one low-confidence read flagged | ~0.45 s |
+
+38 automated tests pass, including a frozen summary of every sample. See
+[docs/evaluation.md](docs/evaluation.md) for the method and
+[docs/product-spec.md](docs/product-spec.md) for scope.
+
+## Requirements
+
+- macOS (developed on macOS 27 / Apple M5 Pro; other platforms untested)
+- Python 3.12–3.13
+- Node 20+ and Rust 1.77+ (for the desktop shell)
+- Optional: [Ollama](https://ollama.com) with a vision model, only if you turn
+  on model-assisted notes
+
+## Quick start
+
+The engine is usable on its own from the command line.
+
+```bash
+cd engine
+python3.13 -m venv .venv          # or: uv venv --python 3.13 .venv
+.venv/bin/pip install -e ".[dev]" # or: uv pip install -e ".[dev]"
+.venv/bin/python -m lvb.cli doctor
+```
+
+Analyse an image:
+
+```bash
+.venv/bin/python -m lvb.cli process ../samples/input/diagram_plant_cell.png
+.venv/bin/python -m lvb.cli process ../samples/input/worksheet_science.png --mode concise
+.venv/bin/python -m lvb.cli process ../samples/input/chart_temperature.png --json out.json
+```
+
+Run the checks:
+
+```bash
+.venv/bin/python -m pytest
+.venv/bin/python -m lvb.cli bench ../samples/input
+```
+
+Start the desktop app:
+
+```bash
+cd ../apps/desktop
+npm install
+npm run app        # launches Tauri, which starts the Python engine itself
+```
+
+The shell finds `engine/.venv/bin/python` automatically. Override with
+`LVB_ENGINE_PYTHON=/path/to/python`. Engine logs go to
+`$TMPDIR/lvb-engine.log`.
+
+### Using it
+
+- Drop an image, paste with ⌘V, or pick one of the samples.
+- Analysis starts immediately and shows the seven processing stages.
+- Review the amber **Review before sharing** notes first.
+- Switch between **Detailed**, **Concise** and **Text only**; edit the textarea
+  freely — what is in the box is what gets copied.
+- **Copy context**, **Export .md**, or **Clear** to delete the image and result.
+
+## How it works
+
+```
+image → validate/normalise → preprocess → OCR + layout → classify
+      → specialised extraction (table | chart | diagram)
+      → relationships → validate IR → Markdown
+```
+
+Three rules shape the output:
+
+1. **Never invent a value.** Chart tick labels are read; plotted values are not
+   estimated from pixels, and the output says so.
+2. **Separate observation from interpretation.** Relationships carry a status
+   (`observed` / `candidate` / `uncertain`) and an evidence basis (`arrow`,
+   `geometry`, `alignment`, `vlm`, …). The optional local VLM's notes are
+   stored separately and labelled as interpretation.
+3. **Prefer silence to a guess.** A label is only linked to a shape through a
+   leader line or containment. Proximity alone produces an uncertainty note,
+   never a relationship.
+
+The full design is in [docs/architecture.md](docs/architecture.md).
+
+## Privacy
+
+- The HTTP API binds to `127.0.0.1` on a random port with a per-run token.
+- Images live in a private temp directory and are deleted on **Clear**, on
+  session end, or when the engine stops.
+- Nothing is written to ordinary logs; the engine log records startup only.
+- The default pipeline makes no network requests. Ollama is only contacted when
+  model-assisted notes are explicitly enabled.
+- Copy and export are the only ways content leaves the app.
+
+Details and the threat model: [docs/privacy.md](docs/privacy.md).
+
+## Repository layout
+
+```
+engine/                 Python engine: pipeline, IR, exporter, HTTP service
+  lvb/pipeline/         one module per stage, plus vision and VLM helpers
+  lvb/service/api.py    loopback FastAPI service used by the desktop shell
+  tests/                unit + API tests
+apps/desktop/           Tauri v2 shell: Rust supervisor + TypeScript UI
+samples/input/          four synthetic samples, no personal data
+scripts/setup/          sample and icon generators
+docs/                   spec, architecture, privacy, evaluation
+models/                 notes on local models (no binaries committed)
+```
+
+## Known limitations
+
+- One image per session; there is no library, history or batch mode.
+- Diagram relationships cover leader lines and containment. Dashed/implied
+  grouping and connector-less association are reported as uncertain.
+- Charts yield type, title, axis labels, ticks, legend, series colours and a
+  coarse trend direction — not the underlying data points.
+- Borderless tables are handled conservatively; complex merged cells are not.
+- Rotate is supported; crop/region selection is not implemented yet.
+- The packaged `.app` does not bundle the Python runtime automatically; `npm
+  run app` is the supported path today.
+- Redaction is done by editing the output text; there is no click-to-redact
+  layer over the image yet.
+
+## Roadmap
+
+1. Bundle the engine for a double-clickable app, with a first-run model check.
+2. Multi-image sessions and a small local library the user opts into.
+3. Region-level redaction and per-field editing.
+4. Layout and table models (`rapid-layout`, `rapid-table`) behind config flags.

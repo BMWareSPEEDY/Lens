@@ -1,0 +1,65 @@
+{
+  "types": [
+    "worksheet",
+    "table"
+  ],
+  "text": [
+    "Year 8 Science \u2014 Worksheet 4",
+    "Name:",
+    "Date:",
+    "1. Define photosynthesis in one sentence.",
+    "a)Which gas is taken in?",
+    "b)Which gas is released?",
+    "2. The table below shows plant growth over four weeks.",
+    "3. A plant cell has a cell wall, whereas an animal cell does not. Explain why.",
+    "4. Calculate the mean of 12, 15, 18 and 20.",
+    "Week",
+    "Leaves",
+    "Height (cm)",
+    "2",
+    "4",
+    "1",
+    "2",
+    "9",
+    "3",
+    "15",
+    "5",
+    "3",
+    "7",
+    "23",
+    "4",
+    "5.",
+    "Sketch the growth curve from the table above."
+  ],
+  "tables": [
+    [
+      [
+        "Week",
+        "Height (cm)",
+        "Leaves"
+      ],
+      [
+        "1",
+        "4",
+        "2"
+      ],
+      [
+        "2",
+        "9",
+        "3"
+      ],
+      [
+        "3",
+        "15",
+        "5"
+      ],
+      [
+        "4",
+        "23",
+        "7"
+      ]
+    ]
+  ],
+  "relationships": [],
+  "uncertainties": 0
+}

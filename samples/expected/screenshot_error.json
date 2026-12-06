@@ -1,0 +1,24 @@
+{
+  "types": [
+    "screenshot"
+  ],
+  "text": [
+    "Terminal \u2014 local-vision-bridge",
+    "$ python -m lvb.cli process samples/input/worksheet.png",
+    "Loading image ... ok",
+    "Running OCR ...",
+    "Traceback (most recent call last):",
+    "File \"lvb/cli.py\", line 84, in process",
+    "result = pipeline.run(path)",
+    "na, no n o rob",
+    "Suggested fix: convert the image to RGB before OCR.",
+    "Error details",
+    "Stage: 3 of 7 (OCR)",
+    "Code: LVB_E_IMAGE_MODE",
+    "Copy log",
+    "Dismiss"
+  ],
+  "tables": [],
+  "relationships": [],
+  "uncertainties": 1
+}

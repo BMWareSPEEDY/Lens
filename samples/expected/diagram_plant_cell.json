@@ -1,0 +1,60 @@
+{
+  "types": [
+    "diagram"
+  ],
+  "text": [
+    "Plant cell structure",
+    "Cell wall",
+    "Chloroplast",
+    "Cell membrane",
+    "Nucleus",
+    "Cytoplasm",
+    "Vacuole"
+  ],
+  "tables": [],
+  "relationships": [
+    [
+      "Cell wall",
+      "points_to",
+      "green large outlined boundary",
+      "observed"
+    ],
+    [
+      "Chloroplast",
+      "points_to",
+      "green oval structure",
+      "candidate"
+    ],
+    [
+      "Cell membrane",
+      "points_to",
+      "green large outlined boundary",
+      "observed"
+    ],
+    [
+      "Nucleus",
+      "points_to",
+      "grey oval outlined region",
+      "observed"
+    ],
+    [
+      "Cytoplasm",
+      "points_to",
+      "green large outlined boundary",
+      "observed"
+    ],
+    [
+      "Vacuole",
+      "points_to",
+      "blue rounded outlined region",
+      "observed"
+    ],
+    [
+      "light blue oval structure",
+      "inside",
+      "grey oval outlined region",
+      "observed"
+    ]
+  ],
+  "uncertainties": 1
+}
