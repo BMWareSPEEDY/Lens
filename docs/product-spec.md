@@ -72,6 +72,8 @@ not an AI chat, not an OCR suite, and not a workspace.
 5. Copy, or export Markdown, then paste into their AI chat.
 6. Clear deletes the image and result from disk.
 
+![Empty state: drop zone, paste hint and the four samples](assets/empty.png)
+
 ## Output contract
 
 Detailed mode always contains, in order:

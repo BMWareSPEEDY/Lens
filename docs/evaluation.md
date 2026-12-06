@@ -48,7 +48,7 @@ median of three runs; cold start adds roughly 0.7 s for model load.
 | Sample | Detected | Text | Structure | Uncertainties | Time |
 | --- | --- | --- | --- | --- | --- |
 | diagram | `diagram` 85% | 7/7 | 6 label→shape links, 1 containment | 1 | ~0.33 s |
-| chart | `chart` 100% | 15 lines | line chart, both axes, 10 tick labels, 2 series | 1 | ~0.30 s |
+| chart | `chart` 100% | 15 lines | line chart, both axes, 10 tick labels, 2 series | 1 | ~0.31 s |
 | worksheet | `worksheet` + `table` 71% | 26 lines | 5×3 table, all cells correct | 0 | ~0.43 s |
 | screenshot | `screenshot` 74% | 13/14 correct | UI text, button labels | 1 | ~0.45 s |
 
@@ -74,6 +74,8 @@ Details worth knowing:
   `na, no n o rob` at 0.64 confidence and flagged as "read with low confidence;
   verify the characters". This is the intended failure mode: wrong text that is
   visible as wrong, rather than a confident invention.
+
+![The diagram sample in the app: detected type, one uncertainty and the edited output](assets/diagram.png)
 
 ## What this does not tell you
 

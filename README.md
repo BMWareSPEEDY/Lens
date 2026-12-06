@@ -17,7 +17,7 @@ Working MVP, developed against the four bundled samples.
 | Sample | Detected as | Structure recovered | Time (M5 Pro) |
 | --- | --- | --- | --- |
 | `diagram_plant_cell.png` | Diagram (85%) | 6 label→shape links (5 observed, 1 candidate), 1 containment | ~0.33 s |
-| `chart_temperature.png` | Chart (100%) | line chart, axis titles and ticks, legend→colour, 2 trends | ~0.30 s |
+| `chart_temperature.png` | Chart (100%) | line chart, axis titles and ticks, legend→colour, 2 trends | ~0.31 s |
 | `worksheet_science.png` | Worksheet + Table (71%) | 5×3 table reconstructed exactly, 26 text lines in order | ~0.43 s |
 | `screenshot_error.png` | Screenshot (74%) | terminal text, one low-confidence read flagged | ~0.45 s |
 
