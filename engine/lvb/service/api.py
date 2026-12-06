@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import io
+import logging
 import os
 import shutil
 import tempfile
@@ -38,6 +39,8 @@ from lvb.errors import CancelledError, LvbError
 from lvb.ir import IR_VERSION
 from lvb.pipeline.export import markdown as exporter
 from lvb.pipeline.runner import STAGE_LABELS, STAGES, Pipeline
+
+logger = logging.getLogger("lvb")
 
 MAX_UPLOAD_BYTES = 40 * 1024 * 1024
 ALLOWED_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
@@ -345,10 +348,15 @@ def create_app(config: EngineConfig | None = None) -> FastAPI:
                     job.status = "failed"
                     job.error = f"[{exc.code}] {exc.message}"
                 return
-            except Exception as exc:  # noqa: BLE001 - report, never crash the server
+            except Exception as exc:
+                # A bug here is a bug in the engine, not in the image. Name the
+                # stage so the message is actionable, and keep the traceback in
+                # the engine log where a developer can find it.
+                logger.exception("analysis failed")
                 with session.lock:
+                    stage = STAGE_LABELS.get(job.stage, job.stage or "analysis")
                     job.status = "failed"
-                    job.error = f"unexpected failure: {exc}"
+                    job.error = f"unexpected failure during {stage.lower()}: {exc}"
                 return
 
             doc = result.document

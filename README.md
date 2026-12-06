@@ -21,7 +21,7 @@ Working MVP, developed against the four bundled samples.
 | `worksheet_science.png` | Worksheet + Table (71%) | 5×3 table reconstructed exactly, 26 text lines in order | ~0.43 s |
 | `screenshot_error.png` | Screenshot (74%) | terminal text, one low-confidence read flagged | ~0.45 s |
 
-38 automated tests pass, including a frozen summary of every sample. See
+41 automated tests pass, including a frozen summary of every sample. See
 [docs/evaluation.md](docs/evaluation.md) for the method and
 [docs/product-spec.md](docs/product-spec.md) for scope.
 

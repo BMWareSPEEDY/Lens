@@ -14,10 +14,26 @@ which keeps the output honest.
 from __future__ import annotations
 
 import math
+import re
 
 from lvb.ir import BBox, Region, Relationship, Uncertainty
 
 LABEL_MAX_CHARS = 60
+
+# A callout label is a *name*: "Chloroplast", "Cell wall", "Ventricle". OCR of a
+# displayed formula gives symbols instead ("ζ(s)", "ns", "n=1", "1"), which must
+# not each be reported as a label whose target is unclear. A word of three Latin
+# letters, or two CJK/kana/hangul characters, is the cheapest useful test.
+_WORDY = re.compile(r"[^\W\d_]{3,}")
+_CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]{2,}")
+
+
+def looks_like_label(text: str) -> bool:
+    """True when the text reads as a label rather than an equation fragment."""
+    text = text.strip()
+    if not text or len(text) > LABEL_MAX_CHARS:
+        return False
+    return bool(_WORDY.search(text) or _CJK.search(text))
 
 
 def is_label(region: Region) -> bool:
@@ -134,8 +150,13 @@ def reconstruct(
                     unresolved.append((dist, -seg_len, con))
 
         if not resolved:
-            if unresolved:
-                unresolved.sort()
+            # A symbol cluster is not a mislabelled arrow. Only word-like text
+            # earns a "target is unclear" note; otherwise one formula produced
+            # four spurious uncertainties, one per token.
+            if unresolved and looks_like_label(text.text):
+                # Key, not tuple order: equal distance and length would fall
+                # through to comparing the Region objects.
+                unresolved.sort(key=lambda item: (item[0], item[1]))
                 _, _, con = unresolved[0]
                 eps = _endpoints(con)
                 # Report the endpoint that is farther from the label.
@@ -228,7 +249,8 @@ def reconstruct(
     if "diagram" in types:
         unlinked = [
             t for t in texts
-            if is_label(t) and t.id not in linked_labels and t.id not in unresolved_labels
+            if is_label(t) and looks_like_label(t.text)
+            and t.id not in linked_labels and t.id not in unresolved_labels
         ]
         if unlinked:
             names = [f"“{(t.text or '').strip()}”" for t in unlinked[:4]]
@@ -253,6 +275,24 @@ def reconstruct(
                     related_ids=[t.id for t in unlinked[:6]],
                 )
             )
+
+    # A formula, not a diagram. Say so once instead of pretending the symbols
+    # are labels that failed to link.
+    if (
+        "diagram" in types
+        and texts
+        and not relationships
+        and not any(looks_like_label(t.text) for t in texts)
+    ):
+        uncertainties.append(
+            Uncertainty(
+                text=(
+                    "The text reads as symbols or a formula rather than labels, "
+                    "and no structure could be linked to it."
+                ),
+                severity="low",
+            )
+        )
 
     # Two targets with near-equal evidence is a contradiction, not a fact.
     by_source: dict[str, list[Relationship]] = {}

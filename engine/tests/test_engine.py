@@ -10,7 +10,7 @@ from __future__ import annotations
 import io
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from lvb.errors import (
     CorruptImageError,
@@ -28,8 +28,10 @@ from lvb.ir import (
     Table,
     TableCell,
 )
+from lvb.pipeline.classification.classifier import classify
 from lvb.pipeline.export import markdown as exporter
 from lvb.pipeline.image_io.loader import load_image
+from lvb.pipeline.ocr.base import OcrLine
 from lvb.pipeline.relationships import relations
 from lvb.pipeline.validation.validator import validate
 
@@ -137,6 +139,81 @@ def test_leader_line_links_label_to_object_at_its_far_end():
     ]
     rels, _ = relations.reconstruct(regions, types=["diagram"])
     assert [(r.relation, r.target) for r in rels] == [("points_to", "o1")]
+
+
+def test_unresolved_leader_lines_with_equal_geometry_do_not_crash():
+    """Sorting unlinked connectors must never fall through to comparing Regions.
+
+    Two arrows with the same length leaving the same point are a realistic tie
+    (merged Hough fragments produce exact duplicates), and tuple sorting used to
+    compare the Region objects themselves.
+    """
+    def line(rid: str) -> Region:
+        return Region(
+            id=rid, kind="shape", bbox=BBox(x0=0.18, y0=0.07, x1=0.40, y1=0.07),
+            attributes={"p0": [0.18, 0.07], "p1": [0.40, 0.07], "length_px": 100.0},
+        )
+
+    regions = [
+        _text("t1", (0.02, 0.05, 0.18, 0.09), "Nucleus"),
+        line("c1"),
+        line("c2"),
+    ]
+    rels, notes = relations.reconstruct(regions, types=["diagram"])
+    assert rels == []
+    assert len(notes) == 1 and "target is unclear" in notes[0].text
+
+
+def test_formula_symbols_are_not_leader_line_labels():
+    """A formula is not a page of mislabelled arrows.
+
+    OCR of ζ(s) = Σ 1/n^s gives four symbol tokens and a fraction rule. Each
+    token used to earn its own "target is unclear" note, so one equation
+    produced four uncertainties and a confident "labelled diagram".
+    """
+    arrow = Region(
+        id="c1", kind="shape", bbox=BBox(x0=0.83, y0=0.07, x1=0.95, y1=0.60),
+        attributes={"p0": [0.85, 0.07], "p1": [0.95, 0.60], "length_px": 250.0},
+    )
+    regions = [
+        _text("t1", (0.03, 0.03, 0.08, 0.12), "1"),
+        _text("t2", (0.45, 0.03, 0.62, 0.13), "ζ(s)"),
+        _text("t3", (0.78, 0.03, 0.85, 0.12), "ns"),
+        _text("t4", (0.03, 0.80, 0.15, 0.90), "n=1"),
+        _obj("o1", (0.45, 0.30, 0.75, 0.60)),
+        arrow,
+    ]
+    rels, notes = relations.reconstruct(regions, types=["diagram"])
+    assert rels == []
+    assert [n.severity for n in notes] == ["low"]
+    assert "formula" in notes[0].text
+
+
+def test_formula_image_is_not_classified_as_a_labelled_diagram():
+    img = Image.new("RGB", (640, 400), "white")
+    d = ImageDraw.Draw(img)
+    d.ellipse((300, 120, 520, 260), outline=(60, 130, 70), width=4)
+    d.line((360, 300, 520, 300), fill=(30, 30, 30), width=4)
+
+    def line(text: str, box: tuple[float, float, float, float]) -> OcrLine:
+        x0, y0, x1, y1 = box
+        return OcrLine(
+            text=text,
+            score=0.9,
+            bbox=BBox(x0=x0 / 640, y0=y0 / 400, x1=x1 / 640, y1=y1 / 400),
+            px_box=box,
+        )
+
+    lines = [
+        line("1", (30, 20, 50, 50)),
+        line("ζ(s)", (300, 20, 380, 55)),
+        line("ns", (500, 20, 540, 52)),
+        line("n=1", (30, 340, 80, 370)),
+    ]
+    result = classify(img, lines)
+    assert "diagram" not in result.image_types
+    assert result.features["wordy_labels"] == 0.0
+    assert result.confidence < 0.8, "a symbol-only page should not be confident"
 
 
 def test_nested_object_is_reported_as_inside():

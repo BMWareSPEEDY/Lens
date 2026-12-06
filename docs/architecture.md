@@ -100,6 +100,12 @@ fragment that happens to touch a large outline.
    each other demote both to `uncertain`.
 6. **Leader lines only run for diagrams and charts.** On screenshots the same
    rules would produce a page of "target unclear" noise.
+7. **A label must read as a name.** Only text with a word of three letters (or
+   two CJK characters) can raise "its target is unclear". OCR of a formula gives
+   tokens such as `ζ(s)`, `ns`, `n=1`, and treating each as a mislabelled arrow
+   used to turn one equation into four uncertainties — and into a confident
+   "labelled diagram". Classification applies the same test: shapes with no
+   word-like text are a formula or graphic, not a diagram.
 
 ## Tables and charts
 

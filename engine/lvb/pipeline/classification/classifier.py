@@ -24,6 +24,7 @@ from lvb.pipeline import vision
 from lvb.pipeline.charts.chart_extractor import chart_evidence
 from lvb.pipeline.ocr.base import OcrLine
 from lvb.pipeline.preprocessing import basic as pre
+from lvb.pipeline.relationships.relations import looks_like_label
 from lvb.pipeline.tables.table_extractor import extract_ruled_table
 
 CATEGORIES = (
@@ -103,6 +104,7 @@ def classify(
     blanks = sum(1 for l in lines if BLANK_RULE.search(l.text))
     questions = sum(1 for l in lines if QUESTION.search(l.text))
     ui_hits = sum(1 for l in lines if UI_WORDS.search(l.text))
+    wordy_labels = sum(1 for l in lines if looks_like_label(l.text))
 
     shapes = vision.filled_shapes(img)
     big_shapes = [s for s in shapes if s["area_frac"] > 0.004]
@@ -158,7 +160,12 @@ def classify(
     )
     if bar is not None:
         add("screenshot", 0.28, "full-width bar at the very top (title bar)")
-    if n_lines >= 3 and rel_text_h < 0.05 and mean_chars < 40:
+    if (
+        n_lines >= 3
+        and rel_text_h < 0.05
+        and mean_chars < 40
+        and wordy_labels >= 2
+    ):
         add("screenshot", 0.12, "short, crisp label-like lines")
     if chart_ev.get("axes_found") or table_found is not None:
         add("screenshot", -0.45, "structured content, not a plain interface")
@@ -176,7 +183,14 @@ def classify(
             f"{len(big_shapes)} distinct non-text shapes")
         if any(s.get("outline") for s in big_shapes):
             add("diagram", 0.12, "enclosing outlined region")
-    if n_lines and mean_chars < 26 and n_lines <= 40:
+        if wordy_labels < 2:
+            add(
+                "diagram",
+                -0.45,
+                "shapes but almost no word-like text, so this is a formula or "
+                "graphic rather than a labelled diagram",
+            )
+    if n_lines and mean_chars < 26 and n_lines <= 40 and wordy_labels >= 2:
         add("diagram", 0.18, "short caption-like text")
     if chart_ev.get("axes_found"):
         add("diagram", -0.55, "axis pair present, so this is a chart")
@@ -256,6 +270,7 @@ def classify(
             "median_text_h_px": round(median_h, 1),
             "rel_text_h": round(rel_text_h, 4),
             "mean_chars": round(mean_chars, 1),
+            "wordy_labels": float(wordy_labels),
             "h_rules": float(len(h_lines)),
             "v_rules": float(len(v_lines)),
             "shapes": float(len(big_shapes)),
