@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import "./styles.css";
 
+/* The desktop shell runs the webview under the traffic lights, so the header
+   needs room for them. Browser mode (UI work against `lvb serve`) does not. */
+if ("__TAURI_INTERNALS__" in window) {
+  document.documentElement.dataset.shell = "tauri";
+}
+
 /* ------------------------------------------------------------------ types */
 
 type Stage = { id: string; label: string };
@@ -131,6 +137,7 @@ const el = {
   output: $<HTMLTextAreaElement>("output"),
   outputMeta: $("output-meta"),
   copy: $<HTMLButtonElement>("copy"),
+  copyLabel: $("copy-label"),
   cancel: $<HTMLButtonElement>("cancel"),
   export: $<HTMLButtonElement>("export"),
   clear: $<HTMLButtonElement>("clear"),
@@ -330,6 +337,7 @@ function setImage(info: ImageInfo, keepSettings = false): void {
 
 function resetToEmpty(): void {
   image = null;
+  resetCopyLabel();
   el.workspace.dataset.hasImage = "false";
   el.dropzone.hidden = false;
   el.previewWrap.hidden = true;
@@ -356,6 +364,8 @@ async function analyse(): Promise<void> {
   if (!api || !image || busy) return;
   const token = ++runToken;
   busy = true;
+  document.body.dataset.busy = "true";
+  el.copy.disabled = true;
   clearError();
   edited = false;
   lastQuestion = el.question.value.trim();
@@ -385,6 +395,8 @@ async function analyse(): Promise<void> {
     if (token === runToken) {
       busy = false;
       currentJobId = null;
+      document.body.dataset.busy = "false";
+      el.copy.disabled = false;
       el.cancel.hidden = true;
       el.rotate.disabled = false;
       el.replace.disabled = false;
@@ -440,6 +452,7 @@ async function showResult(jobId: string): Promise<void> {
 
 function setOutput(next: string): void {
   mode = next;
+  resetCopyLabel();
   el.output.value = outputs[next] ?? "";
   edited = false;
   for (const button of el.modeGroup.querySelectorAll<HTMLButtonElement>("button")) {
@@ -529,6 +542,7 @@ function clearError(): void {
 }
 
 let toastTimer: number | undefined;
+let copiedTimer: number | undefined;
 
 function toast(text: string): void {
   el.toast.textContent = text;
@@ -537,6 +551,19 @@ function toast(text: string): void {
   toastTimer = window.setTimeout(() => {
     el.toast.hidden = true;
   }, 1800);
+}
+
+function flashCopied(): void {
+  el.copy.classList.add("is-copied");
+  el.copyLabel.textContent = "Copied";
+  window.clearTimeout(copiedTimer);
+  copiedTimer = window.setTimeout(resetCopyLabel, 1400);
+}
+
+function resetCopyLabel(): void {
+  window.clearTimeout(copiedTimer);
+  el.copy.classList.remove("is-copied");
+  el.copyLabel.textContent = "Copy context";
 }
 
 function messageOf(error: unknown): string {
@@ -556,6 +583,7 @@ async function copyContext(): Promise<void> {
     el.output.setSelectionRange(0, 0);
   }
   toast("Context copied — paste it into your AI chat");
+  flashCopied();
 }
 
 function exportMarkdown(): void {
@@ -713,7 +741,10 @@ el.clear.addEventListener("click", () => void clearSession());
 el.rotate.addEventListener("click", () => void rotateImage());
 el.cancel.addEventListener("click", () => void cancelRun());
 el.preview.addEventListener("click", () => {
-  el.preview.classList.toggle("is-zoomed");
+  const zoomed = el.preview.classList.toggle("is-zoomed");
+  if (!zoomed) {
+    el.preview.closest(".source-pane")?.scrollTo({ top: 0 });
+  }
 });
 el.errorRetry.addEventListener("click", clearError);
 

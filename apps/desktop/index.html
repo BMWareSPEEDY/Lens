@@ -8,24 +8,29 @@
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <header class="topbar">
-      <div class="brand">
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="2.5" y="4" width="8.5" height="16" rx="2.5" />
-          <path d="M13.5 12h7" />
-          <path d="M17.5 8.5 21 12l-3.5 3.5" />
+    <header class="topbar" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path class="mark-deck" d="M3 23h26" />
+          <path class="mark-arch" d="M5.5 23C7.2 13.6 11.6 8.5 16 8.5S24.8 13.6 26.5 23" />
+          <path class="mark-hangers" d="M11 23v-7.2M16 23V8.5M21 23v-7.2" />
         </svg>
-        <div>
-          <h1>Local Vision Bridge</h1>
-          <p class="tagline">Turn an image into context any AI can read.</p>
+        <div class="wordmark" data-tauri-drag-region>
+          <h1 data-tauri-drag-region>Local Vision Bridge</h1>
+          <p class="tagline" data-tauri-drag-region>
+            Image <span class="arrow">→</span> context
+            <span class="tagline-dot" aria-hidden="true"></span>
+            on this Mac
+          </p>
         </div>
       </div>
       <div class="topbar-right">
-        <span class="privacy" title="The engine binds to 127.0.0.1 and nothing is uploaded.">
+        <span class="stamp" title="The engine binds to 127.0.0.1 and nothing is uploaded.">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 3 5 6v6c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z" />
+            <rect x="5" y="11" width="14" height="9" rx="2" />
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
           </svg>
-          On this Mac only
+          No upload
         </span>
         <span class="engine" id="engine-status" data-state="waiting">
           <span class="dot" aria-hidden="true"></span>
@@ -37,52 +42,114 @@
     <main class="workspace" id="workspace" data-has-image="false">
       <section class="pane source-pane" aria-labelledby="source-title">
         <div class="pane-head">
-          <h2 id="source-title">Source image</h2>
+          <div class="pane-title">
+            <span class="pane-index" aria-hidden="true">01</span>
+            <h2 id="source-title">Source</h2>
+          </div>
           <div class="pane-actions">
-            <button class="ghost small" id="rotate-image" hidden>Rotate</button>
+            <button class="ghost small" id="rotate-image" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 12a8 8 0 1 1-2.3-5.6" />
+                <path d="M20 4v5h-5" />
+              </svg>
+              Rotate
+            </button>
             <button class="ghost small" id="replace-image" hidden>Replace</button>
           </div>
         </div>
 
         <div class="dropzone" id="dropzone" tabindex="0" role="button"
              aria-label="Drop an image, paste from the clipboard, or press Enter to choose a file">
+          <span class="corner tl" aria-hidden="true"></span>
+          <span class="corner tr" aria-hidden="true"></span>
+          <span class="corner bl" aria-hidden="true"></span>
+          <span class="corner br" aria-hidden="true"></span>
+
+          <span class="drop-kicker" aria-hidden="true">Drop · Paste · Choose</span>
           <svg class="drop-icon" viewBox="0 0 48 48" aria-hidden="true">
-            <rect x="6" y="9" width="36" height="30" rx="4" />
+            <rect x="6" y="9" width="36" height="30" rx="3" />
             <circle cx="17" cy="20" r="3.2" />
             <path d="m10 34 10.5-9 7 6 5-4.5L38 34" />
           </svg>
-          <p class="drop-title">Drop an image here</p>
+          <p class="drop-title">Drop an image</p>
           <p class="drop-sub">or paste with <kbd>⌘V</kbd></p>
-          <button class="primary" id="choose-image" type="button">Choose image…</button>
-          <p class="drop-note">PNG, JPEG, WebP, TIFF · up to 40 MB</p>
+          <button class="primary" id="choose-image" type="button">Choose an image…</button>
+          <ul class="drop-specs">
+            <li>PNG · JPG · WebP</li>
+            <li>Up to 40 MB</li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="2" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+              </svg>
+              Stays local
+            </li>
+          </ul>
         </div>
 
         <figure class="preview" id="preview-wrap" hidden>
-          <img id="preview" alt="The image being analysed" title="Click to zoom" />
+          <div class="preview-frame">
+            <img id="preview" alt="The image being analysed" title="Click to zoom" />
+            <span class="zoom-hint" aria-hidden="true"></span>
+          </div>
           <figcaption id="preview-meta"></figcaption>
         </figure>
 
         <div class="samples" id="samples" hidden>
-          <p class="samples-title">No image handy? Try a sample.</p>
+          <div class="samples-head">
+            <p class="samples-title">Specimens</p>
+            <p class="samples-sub">No image handy? Start from a sample.</p>
+          </div>
           <div class="sample-row" id="sample-row"></div>
         </div>
       </section>
 
       <section class="pane result-pane" aria-labelledby="result-title">
         <div class="pane-head">
-          <h2 id="result-title">AI-ready context</h2>
+          <div class="pane-title">
+            <span class="pane-index" aria-hidden="true">02</span>
+            <h2 id="result-title">Context</h2>
+          </div>
           <div class="type-chips" id="type-chips"></div>
         </div>
 
         <div class="empty-result" id="empty-result">
-          <p class="empty-lead">What you get back</p>
-          <ul class="empty-list">
-            <li><strong>Text and layout</strong> — words, reading order, tables.</li>
-            <li><strong>Structure</strong> — what points at what, and how sure we are.</li>
-            <li><strong>Uncertainty stated plainly</strong> — no invented values.</li>
-          </ul>
+          <p class="kicker">Output</p>
+          <p class="empty-headline">A page any AI can read.</p>
+          <p class="empty-sub">
+            Text, tables, chart structure, diagram relationships and drawn figures,
+            reconstructed into Markdown. The uncertain parts are called out, never
+            smoothed over.
+          </p>
+          <ol class="empty-list">
+            <li>
+              <span class="n" aria-hidden="true">01</span>
+              <div>
+                <strong>Text &amp; layout</strong>
+                <p>Words in reading order, tables rebuilt cell by cell.</p>
+              </div>
+            </li>
+            <li>
+              <span class="n" aria-hidden="true">02</span>
+              <div>
+                <strong>Structure</strong>
+                <p>What points at what, which colour belongs to which series.</p>
+              </div>
+            </li>
+            <li>
+              <span class="n" aria-hidden="true">03</span>
+              <div>
+                <strong>Uncertainty, stated plainly</strong>
+                <p>Nothing invented. Weak reads are marked before you share them.</p>
+              </div>
+            </li>
+          </ol>
           <p class="empty-foot">
-            Nothing is uploaded, and nothing is written to disk after you clear the session.
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            Nothing leaves this Mac. Images are deleted when you clear the session.
           </p>
         </div>
 
@@ -126,23 +193,41 @@
             </div>
           </div>
 
-          <label class="block-label" for="question">The question you plan to ask</label>
-          <div class="question-row">
-            <input id="question" type="text" autocomplete="off"
-                   placeholder="e.g. Explain what happens in week 3" />
-            <button class="ghost" id="rerun" hidden>Update</button>
+          <div class="control">
+            <label class="block-label" for="question">The question you plan to ask</label>
+            <div class="question-row">
+              <input id="question" type="text" autocomplete="off"
+                     placeholder="e.g. Explain what happens in week 3" />
+              <button class="ghost" id="rerun" hidden>Update</button>
+            </div>
           </div>
 
           <div class="output-wrap">
-            <label class="block-label" for="output">
-              Context <span class="hint">— edit anything that looks wrong; your edits are what gets copied</span>
-            </label>
-            <textarea id="output" spellcheck="false" aria-describedby="output-meta"></textarea>
+            <div class="output-head">
+              <label class="block-label" for="output">
+                Context <span class="hint">— edit anything; this is what gets copied</span>
+              </label>
+              <span class="output-badge" aria-hidden="true">Markdown</span>
+            </div>
+            <div class="output-shell">
+              <textarea id="output" spellcheck="false" aria-describedby="output-meta"></textarea>
+              <div class="developing" aria-hidden="true">
+                <span class="developing-bars"><i></i><i></i><i></i></span>
+                <span class="developing-title">Developing the page…</span>
+                <span class="developing-sub">local pipeline · nothing uploaded</span>
+              </div>
+            </div>
             <div class="output-meta" id="output-meta"></div>
           </div>
 
           <div class="actions">
-            <button class="primary" id="copy">Copy context</button>
+            <button class="primary" id="copy">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="12" rx="2" />
+                <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+              </svg>
+              <span id="copy-label">Copy context</span>
+            </button>
             <div class="actions-secondary">
               <button class="ghost" id="cancel" hidden>Cancel</button>
               <button class="ghost" id="export">Export .md</button>

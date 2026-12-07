@@ -14,10 +14,13 @@
       {
         "label": "main",
         "title": "Local Vision Bridge",
-        "width": 1220,
-        "height": 840,
-        "minWidth": 900,
-        "minHeight": 620,
+        "width": 1280,
+        "height": 860,
+        "minWidth": 960,
+        "minHeight": 640,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 18, "y": 23 },
         "dragDropEnabled": false,
         "center": true
       }
