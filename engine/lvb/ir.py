@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-IR_VERSION = "1.0"
+IR_VERSION = "1.1"
 
 RegionKind = Literal[
     "text",        # a text line or block recognised by OCR
@@ -265,6 +265,54 @@ class VlmNote(BaseModel):
     model: str | None = None
 
 
+class VisualObject(BaseModel):
+    """A non-text object proposed by a vision model.
+
+    Kept separate from `Region`: a region is something the pipeline measured,
+    while this is a model's naming of it. The two are never merged silently.
+    """
+
+    id: str
+    name: str
+    position: str | None = None
+    bbox: BBox | None = None
+    attributes: dict[str, Any] = Field(default_factory=dict)
+    confidence: float | None = None
+    source: str = "mirage"
+
+
+class SceneInfo(BaseModel):
+    """A model-assisted description of the scene and its objects."""
+
+    summary: str | None = None
+    objects: list[VisualObject] = Field(default_factory=list)
+    relations: list[str] = Field(default_factory=list)
+    model: str | None = None
+    confidence: float | None = None
+
+
+class FigureMarker(BaseModel):
+    """A small attached marker (circle, cross) on a drawn figure."""
+
+    kind: Literal["circle", "cross", "unknown"] = "unknown"
+    position: str                     # 8-way sector, relative to the figure
+    angle_deg: float                  # 0 = right, 90 = down (image coordinates)
+    bbox: BBox | None = None
+    confidence: float | None = None
+
+
+class FigureInfo(BaseModel):
+    """A drawn figure with attached markers, e.g. a rotation puzzle panel."""
+
+    id: str
+    bbox: BBox
+    shape: str | None = None          # "six-pointed star", when the model named it
+    markers: list[FigureMarker] = Field(default_factory=list)
+    point_count: int | None = None    # outer points, measured from the outline
+    confidence: float | None = None
+    source: str = "geometry"
+
+
 class ImageMeta(BaseModel):
     filename: str | None = None
     format: str | None = None
@@ -284,6 +332,7 @@ class EngineInfo(BaseModel):
     ocr_backend: str
     vlm_used: bool = False
     vlm_model: str | None = None
+    vision_model: str | None = None
     deterministic_only: bool = True
 
 
@@ -305,6 +354,8 @@ class Document(BaseModel):
     relationships: list[Relationship] = Field(default_factory=list)
     tables: list[Table] = Field(default_factory=list)
     chart: ChartInfo | None = None
+    scene: SceneInfo | None = None
+    figures: list[FigureInfo] = Field(default_factory=list)
     uncertainties: list[Uncertainty] = Field(default_factory=list)
     vlm_notes: list[VlmNote] = Field(default_factory=list)
     timings: list[StageTiming] = Field(default_factory=list)

@@ -20,8 +20,10 @@ from lvb.ir import IR_VERSION, Document, EngineInfo, Region
 from lvb.pipeline.charts.chart_extractor import extract_chart
 from lvb.pipeline.classification.classifier import classify
 from lvb.pipeline.diagrams.diagram_extractor import extract_diagram
+from lvb.pipeline.diagrams.figures import extract_figures
 from lvb.pipeline.export import markdown as exporter
 from lvb.pipeline.image_io.loader import ImagePayload, load_image
+from lvb.pipeline.mirage.vision import MirageVision
 from lvb.pipeline.ocr.base import OcrBackend, OcrLine
 from lvb.pipeline.ocr.layout import group_lines
 from lvb.pipeline.relationships.relations import reconstruct
@@ -60,8 +62,45 @@ class AnalysisResult:
     outputs: dict[str, dict]
 
 
+def _resolve_ocr_backend(cfg: EngineConfig) -> str:
+    """Pick the best available text reader for this machine.
+
+    Text extraction is what users read first, so "auto" prefers the most
+    accurate local reader that is actually present: Apple Vision on macOS,
+    then Mirage's tiled reader, then RapidOCR. Mirage still does scene and
+    figure understanding on every platform; this only decides who reads text.
+    """
+    if cfg.ocr_backend != "auto":
+        return cfg.ocr_backend
+
+    import sys
+
+    from lvb.pipeline.mirage.runtime import package_available
+
+    if sys.platform == "darwin":
+        return "apple_vision"
+    if package_available():
+        return "mirage"
+    return "rapidocr"
+
+
 def _make_backend(cfg: EngineConfig) -> OcrBackend:
-    if cfg.ocr_backend == "tesseract":
+    choice = _resolve_ocr_backend(cfg)
+    if choice == "mirage":
+        from lvb.pipeline.mirage.ocr import MirageOcrBackend
+
+        return MirageOcrBackend(
+            min_confidence=cfg.ocr_min_confidence,
+            tile_px=cfg.mirage_tile_px,
+            overlap_px=cfg.mirage_tile_overlap_px,
+            max_tiles=cfg.mirage_max_tiles,
+            language=cfg.mirage_language,
+        )
+    if choice == "apple_vision":
+        from lvb.pipeline.ocr.apple_vision_backend import AppleVisionBackend
+
+        return AppleVisionBackend(min_confidence=cfg.ocr_min_confidence)
+    if choice == "tesseract":
         from lvb.pipeline.ocr.tesseract_backend import TesseractBackend
 
         return TesseractBackend(min_confidence=cfg.ocr_min_confidence)
@@ -213,6 +252,46 @@ class Pipeline:
         doc.timing("structure", (time.perf_counter() - t) * 1000,
                    f"{len(doc.tables)} table(s)")
         check_cancel()
+
+        # ---- Mirage scene understanding ------------------------------
+        mirage_engine = None
+        if self.cfg.enable_mirage_vision or self.cfg.enable_figures:
+            try:
+                from lvb.pipeline.mirage.runtime import get_mirage
+
+                mirage_engine = get_mirage()
+            except Exception as exc:  # noqa: BLE001 - optional stage
+                doc.warnings.append(f"Mirage vision stage unavailable: {exc}")
+
+        if self.cfg.enable_mirage_vision and mirage_engine is not None:
+            emit("reconstructing", "started", "Describing the scene")
+            t = time.perf_counter()
+            try:
+                doc.scene = MirageVision(engine=mirage_engine).describe(payload.work)
+            except Exception as exc:  # noqa: BLE001 - optional stage, never fatal
+                doc.warnings.append(f"Scene description failed: {exc}")
+            doc.timing("scene", (time.perf_counter() - t) * 1000,
+                       f"{len(doc.scene.objects) if doc.scene else 0} objects")
+            if doc.scene and (doc.scene.summary or doc.scene.objects):
+                doc.engine.vision_model = doc.scene.model
+                doc.engine.deterministic_only = False
+            check_cancel()
+
+        # ---- drawn figures with attached markers ---------------------
+        if self.cfg.enable_figures and self.cfg.enable_diagrams:
+            t = time.perf_counter()
+            try:
+                figures, figure_notes = extract_figures(
+                    payload.work, engine=mirage_engine
+                )
+            except Exception as exc:  # noqa: BLE001 - optional stage
+                figures, figure_notes = [], []
+                doc.warnings.append(f"Figure analysis failed: {exc}")
+            doc.figures = figures
+            for note in figure_notes:
+                doc.add_uncertainty(note, severity="low")
+            doc.timing("figures", (time.perf_counter() - t) * 1000,
+                       f"{len(figures)} figure(s)")
 
         # ---- relationships -------------------------------------------
         if self.cfg.enable_relationships:

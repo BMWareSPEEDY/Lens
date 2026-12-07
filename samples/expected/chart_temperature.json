@@ -4,19 +4,15 @@
   ],
   "text": [
     "Mean temperature over time",
-    "Series A",
-    "Series B",
+    "\u2022 Series A",
+    "\u2014\u2022 - Series B",
     "30",
-    "Temperature (\u00b0C)",
-    "20",
+    "Temperature (\u00b0",
+    "5",
     "10",
-    "10",
-    "20",
+    "15",
     "25",
     "30",
-    "15",
-    "0",
-    "5",
     "Time (minutes)"
   ],
   "tables": [],
@@ -28,20 +24,16 @@
     "x": [
       "Time (minutes)",
       [
-        "0",
         "5",
         "10",
         "15",
-        "20",
         "25",
         "30"
       ]
     ],
     "y": [
-      "Temperature (\u00b0C)",
+      "Temperature (\u00b0",
       [
-        "10",
-        "20",
         "30"
       ]
     ],

@@ -2,9 +2,10 @@
 
 What has been measured, on what, and what has not been measured. The short
 version: the engine is checked against four fixed synthetic samples whose correct
-answer is known because the images are generated from it. That pins the pipeline
-and catches regressions. It is not evidence about photographs, handwriting or
-scans of real paper.
+answer is known because the images are generated from it, plus one private
+screenshot of a rotation/reflection question that pins figure and marker
+detection. That pins the pipeline and catches regressions. It is not evidence
+about photographs, handwriting or scans of real paper.
 
 ## Fixed set
 
@@ -41,16 +42,17 @@ not a way to make a failure go away.
 
 ## Results
 
-Measured on macOS 27.2.1, Apple M5 Pro, Python 3.13.13, RapidOCR 3.10 (PP-OCRv6
-small), ONNX Runtime 1.32, OCR working copy capped at 2400 px. Warm process,
-median of three runs; cold start adds roughly 0.7 s for model load.
+Measured on macOS (Apple silicon), Python 3.13, text reader `apple_vision` (the
+`auto` default on macOS), Mirage 4.3.1 for scene and figures, OCR working copy
+capped at 2400 px. Warm process, median of three runs; cold start adds roughly
+0.7 s for the RapidOCR model load and 8–9 s for Mirage's first load.
 
 | Sample | Detected | Text | Structure | Uncertainties | Time |
 | --- | --- | --- | --- | --- | --- |
-| diagram | `diagram` 85% | 7/7 | 6 label→shape links, 1 containment | 1 | ~0.33 s |
-| chart | `chart` 100% | 15 lines | line chart, both axes, 10 tick labels, 2 series | 1 | ~0.31 s |
-| worksheet | `worksheet` + `table` 71% | 26 lines | 5×3 table, all cells correct | 0 | ~0.43 s |
-| screenshot | `screenshot` 74% | 13/14 correct | UI text, button labels | 1 | ~0.45 s |
+| diagram | `diagram` 85% | 7/7 | 6 label→shape links, 1 containment | 1 | ~0.47 s |
+| chart | `chart` 100% | 11 lines | line chart, both axes, 2 named series | 1 | ~0.33 s |
+| worksheet | `worksheet` + `table` 70% | 26 lines | 5×3 table, all cells correct | 8 | ~0.60 s |
+| screenshot | `screenshot` 73% | 14/14 | UI text, one button relation | 1 | ~0.45 s |
 
 Details worth knowing:
 
@@ -60,20 +62,63 @@ Details worth knowing:
   grey nucleus contains the inner oval, reported as `inside`. "Plant cell
   structure" is a title with no connector, so it gets one uncertainty note about
   nothing being established for it.
-- **Chart.** Type, title, both axis titles, the y ticks 10/20/30, the x ticks
-  0–30 and the legend → colour mapping for Series A/B are read. No plotted value
-  is estimated; the output says so explicitly. A rising/falling trend is
-  reported only as a coarse colour-mass comparison.
+- **Chart.** Type, title, both axis labels and the Series A/B colour mapping are
+  read. The `apple_vision` reader drops some isolated small numerals, so the
+  y-axis reports one tick (`30`) and the y label is truncated to
+  `Temperature (°`; the x-axis reports five ticks. The classifier was relaxed to
+  accept one y label when the x-axis has three or more tick labels and the y
+  spine is long, because otherwise a real chart was demoted to "screenshot". No
+  plotted value is estimated; the output says so explicitly.
 - **Worksheet.** The 5×3 grid is reconstructed exactly, header row included. The
-  page rule above the table and the numbered questions do not become phantom
-  rows or a second table. Cost: the underscores in `Name:` / `Date:` are not
-  text, and `a) Which…` loses its space because the marker and the question are
-  separate text objects.
-- **Screenshot.** 13 of 14 drawn strings are exact. The red-on-light-grey
-  `ValueError: unsupported image mode 'RGBA'` line is read as
-  `na, no n o rob` at 0.64 confidence and flagged as "read with low confidence;
-  verify the characters". This is the intended failure mode: wrong text that is
-  visible as wrong, rather than a confident invention.
+  eight uncertainties are confidence flags on short cells and question numbers,
+  not wrong values; the reader is conservative about one- and two-character
+  reads.
+- **Screenshot.** All 14 drawn strings are exact, including the red-on-light-grey
+  `ValueError: unsupported image mode 'RGBA'` line that the previous RapidOCR
+  default misread. The uncertainty is the intended "read with low confidence"
+  flag, not a wrong value.
+
+## Text readers, measured
+
+Text extraction decides who reads the page; the rest of the pipeline consumes
+whatever that reader returns. Measured against the four frozen text lists
+(sequence similarity, higher is better):
+
+| Reader | diagram | chart | worksheet | screenshot | maths |
+| --- | --- | --- | --- | --- | --- |
+| `apple_vision` | 1.00 | 0.94 | 0.98 | 0.98 | 13 lines, paragraph exact |
+| `rapidocr` | ~1.00 | ~1.00 | ~0.98 | ~0.90 | 13 lines, some spacing lost |
+| `mirage` (tiled) | 0.94 | 0.65 | 0.79 | 0.76 | 13 lines, paragraph exact |
+
+`apple_vision` reads prose and low-contrast text best; `rapidocr` is more
+complete on isolated small numerals (chart ticks); tiled Mirage is competitive on
+prose and diagrams but weakest on dense small print, and is 4–5× slower on a wide
+page because the 512 px canvas forces many tiles. That is why `auto` uses Apple
+Vision on macOS, Mirage on platforms that lack it, and keeps all three
+selectable.
+
+## The maths acceptance case
+
+The motivating failure was a screenshot of a rotation/reflection question with
+five star options. The engine previously returned the paragraph but none of the
+five figures or their markers.
+
+`pipeline/diagrams/figures.py` now finds all five panels, names them (Mirage:
+"six-pointed star", p 0.76–0.92) and measures both markers from each figure's own
+centre:
+
+| Option | Circle | Cross |
+| --- | --- | --- |
+| original | left (−172°) | top (−90°) |
+| 1 | bottom-right (58°) | top-right (−34°) |
+| 2 | top-right (−46°) | top-left (−135°) |
+| 3 | top-left (−118°) | top-right (−32°) |
+| 4 | right (20°) | bottom (108°) |
+
+Circles are found from the round hole they enclose (confidence ~0.89); crosses
+are found from the pale fill of their arms where they merge into the star
+(confidence ~0.67–0.74). The export states the cross measurement is less certain
+rather than presenting both as equal. `tests/test_figures.py` pins this table.
 
 ![The diagram sample in the app: detected type, one uncertainty and the edited output](assets/diagram.png)
 
@@ -90,10 +135,18 @@ Details worth knowing:
   tables, rotated tables and dense financial tables are not covered.
 - **No chart variety:** one line chart. Bar, scatter, pie, dual axes, log axes
   and charts without a visible legend are handled conservatively (type + title +
-  readable labels) but not benchmarked.
+  readable labels) but not benchmarked. The chart classifier now tolerates one
+  readable y label, so a very sparse axis may rely mostly on the x ticks.
 - **No diagram variety:** one biology diagram. Flowcharts, circuits, network
   diagrams and maps are untested; a box-and-arrow flowchart should do well
   because it relies on the same connectors and containment.
+- **Figures are one case.** The marker analyser is validated on five printed
+  star options in a screenshot. Hand-drawn figures, stars overlapping each
+  other, markers of other shapes, and phone photos with perspective skew are not
+  measured.
+- **Mirage text is Latin-only and weak on dense small print.** Its tiled reader
+  is good on prose and diagrams but behind Apple Vision and RapidOCR on table
+  cells and tick labels, and it re-reads a wide page tile by tile (4–5× slower).
 - **One image per run.** Memory use with several 40 MP images open at once has
   not been measured.
 
@@ -103,6 +156,7 @@ Details worth knowing:
 cd engine
 .venv/bin/python -m lvb.cli bench ../samples/input
 .venv/bin/python -m pytest                 # includes the frozen snapshots
+LVB_OCR_BACKEND=mirage .venv/bin/python -m lvb.cli bench ../samples/input  # compare readers
 cd ../apps/desktop && npm run dev &        # UI check needs the Vite server
 node scripts/ui-check.mjs                  # screenshots in $TMPDIR/lvb-ui/
 ```

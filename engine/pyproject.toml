@@ -16,6 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+vision = ["cactus-compute>=4.3"]
 layout = ["rapid-layout>=3.0"]
 table = ["rapid-table>=3.0"]
 vlm = ["httpx>=0.27"]

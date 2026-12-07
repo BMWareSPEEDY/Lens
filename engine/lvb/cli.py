@@ -116,10 +116,27 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     try:
         pipeline = Pipeline(cfg)
         pipeline.warm()
-        print("OCR backend: ready")
+        print(f"OCR backend: ready ({pipeline.backend.name})")
     except LvbError as exc:
         ok = False
         print(f"OCR backend: FAILED — {exc.code} {exc.message}")
+
+    from lvb.pipeline.mirage.runtime import get_mirage, package_available
+
+    if not package_available():
+        print("mirage vision: not installed (uv pip install cactus-compute)")
+    elif not cfg.enable_mirage_vision and cfg.ocr_backend != "mirage":
+        print("mirage vision: installed, disabled (LVB_MIRAGE_VISION=0)")
+    else:
+        try:
+            get_mirage()
+            print(
+                "mirage vision: ready "
+                f"(scene={'on' if cfg.enable_mirage_vision else 'off'}, "
+                f"figures={'on' if cfg.enable_figures else 'off'})"
+            )
+        except LvbError as exc:
+            print(f"mirage vision: FAILED — {exc.code} {exc.message}")
 
     from lvb.pipeline.vlm.ollama import OllamaVlm
 

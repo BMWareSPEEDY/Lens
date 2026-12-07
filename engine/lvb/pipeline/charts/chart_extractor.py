@@ -123,38 +123,53 @@ def _trace_trend(plot: np.ndarray, colour: tuple[int, int, int]) -> str:
 
 
 def _legend_swatches(img: Image.Image, regions: list[Region], plot: BBox) -> list[dict]:
-    """Small saturated patches immediately left of a text region = legend key."""
+    """Small saturated patches immediately left of a text region = legend key.
+
+    Readers differ in where they put the left edge of a legend label: some start
+    after the coloured handle, some fold the handle into the text box and return
+    it as a leading "•". Both are checked, so a legend still links to its colour
+    whichever reader ran.
+    """
     arr = np.asarray(img.convert("RGB"))
     h, w = arr.shape[:2]
     found: list[dict] = []
     for r in regions:
         if r.kind != "text" or not r.text:
             continue
-        x0 = int((r.bbox.x0 - 0.035) * w)
-        x1 = int(r.bbox.x0 * w) - 1
+        bands = [
+            (r.bbox.x0 - 0.035, r.bbox.x0),       # handle sits left of the text
+            (r.bbox.x0, r.bbox.x0 + 0.055),       # handle folded into the text box
+        ]
         y0 = int(r.bbox.y0 * h)
         y1 = int(r.bbox.y1 * h)
-        if x1 <= max(0, x0) or y1 <= y0:
+        if y1 <= y0:
             continue
-        patch = arr[max(0, y0):y1, max(0, x0):x1]
-        if patch.size == 0:
-            continue
-        hsv = cv2.cvtColor(patch, cv2.COLOR_RGB2HSV)
-        strong = (hsv[..., 1] > 90) & (hsv[..., 2] > 50)
-        # A legend handle is a thin line or a small marker, so only a small
-        # share of the patch is coloured. Requiring a dense patch misses every
-        # matplotlib legend.
-        if strong.sum() < 10 or strong.mean() < 0.06:
-            continue
-        mean_rgb = patch[strong].mean(axis=0)
-        found.append(
-            {
-                "region_id": r.id,
-                "name": (r.text or "").strip(),
-                "colour": (int(mean_rgb[0]), int(mean_rgb[1]), int(mean_rgb[2])),
-                "in_plot": plot.contains_point(r.bbox.cx, r.bbox.cy, pad=0.02),
-            }
-        )
+        for left, right in bands:
+            x0 = int(left * w)
+            x1 = int(right * w) - 1
+            if x1 <= max(0, x0):
+                continue
+            patch = arr[max(0, y0):y1, max(0, x0):x1]
+            if patch.size == 0:
+                continue
+            hsv = cv2.cvtColor(patch, cv2.COLOR_RGB2HSV)
+            strong = (hsv[..., 1] > 90) & (hsv[..., 2] > 50)
+            # A legend handle is a thin line or a small marker, so only a small
+            # share of the patch is coloured. Requiring a dense patch misses
+            # every matplotlib legend.
+            if strong.sum() < 10 or strong.mean() < 0.06:
+                continue
+            mean_rgb = patch[strong].mean(axis=0)
+            name = re.sub(r"^[\s•·*\-–—]+", "", (r.text or "").strip())
+            found.append(
+                {
+                    "region_id": r.id,
+                    "name": name or (r.text or "").strip(),
+                    "colour": (int(mean_rgb[0]), int(mean_rgb[1]), int(mean_rgb[2])),
+                    "in_plot": plot.contains_point(r.bbox.cx, r.bbox.cy, pad=0.02),
+                }
+            )
+            break
     return found
 
 
@@ -395,7 +410,18 @@ def chart_evidence(img: Image.Image, regions: list[Region]) -> dict:
                 and vy0 - 0.02 * h <= r.bbox.cy * h <= vy1 + 0.02 * h
             ]
             if len(left) < 2:
-                continue
+                # A long y spine with x ticks on it is still a chart even when
+                # the reader missed one or two isolated y labels. Numerals at
+                # the edge of a screenshot are exactly what OCR tends to drop,
+                # and requiring two of them silently demoted real charts to
+                # "screenshot".
+                sparse_but_clear = (
+                    len(left) >= 1
+                    and len(below) >= 3
+                    and (vy1 - vy0) > 0.45 * h
+                )
+                if not sparse_but_clear:
+                    continue
             score = len(below) + len(left)
             if score <= best.get("_score", 0):
                 continue

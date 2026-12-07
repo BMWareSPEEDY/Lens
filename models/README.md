@@ -4,33 +4,69 @@ No model binaries are committed to this repository. This page records what the
 engine uses, where it comes from, and what it is licensed under, so a release
 can be audited without downloading anything.
 
-## OCR (always used)
+## Text recognition
 
-RapidOCR is a Python package; the det/rec/cls models are installed with it as
-part of `pip install -e engine/` and live inside the virtualenv:
+`lvb doctor` reports the reader that actually ran. The default is
+`ocr_backend="auto"`, which picks the best reader present on the machine:
+
+| Reader | Platform | How it runs | Measured strength |
+| --- | --- | --- | --- |
+| `apple_vision` | macOS | compiled on first use from Swift against the OS Vision framework; cached in `$TMPDIR/lvb_vision_cache`; no model download | most accurate on every bundled sample (0.94–1.00 text similarity) |
+| `mirage` | any | tiled crop reader from `cactus-compute`; weights cached in `~/.cache/cactus` | good on prose and diagrams (0.94), weaker on dense small print/tables (0.65–0.79) |
+| `rapidocr` | any | bundled ONNX models, CPU | solid fallback, no compiler needed |
+| `tesseract` | any | system binary | fallback only; poorer layout |
+
+Force one with `LVB_OCR_BACKEND=mirage` (or `apple_vision` / `rapidocr` /
+`tesseract`). This only decides who reads text; the Mirage understanding stage
+below runs on every platform whenever the package is installed.
+
+The RapidOCR fallback ships inside the virtualenv (~32 MB, ONNX Runtime CPU, no
+GPU and no network at analysis time):
 
 ```
 engine/.venv/lib/python3.13/site-packages/rapidocr/models/
-  PP-OCRv6_det_small.onnx            9.9 MB   text detection
-  PP-OCRv6_rec_small.onnx           21.2 MB   text recognition
-  ch_ppocr_mobile_v2.0_cls_mobile.onnx  0.6 MB  0°/180° flip classifier
+  PP-OCRv6_det_small.onnx               9.9 MB   text detection
+  PP-OCRv6_rec_small.onnx              21.2 MB   text recognition
+  ch_ppocr_mobile_v2.0_cls_mobile.onnx  0.6 MB   flip classifier
 ```
 
-About 32 MB total, ONNX Runtime CPU execution, no GPU and no network at
-analysis time. These are the "small" variants: they favour speed and memory over
-the last percent of accuracy, which is the right trade for screenshot-sized
-input on a laptop.
+Licences: `rapidocr` 3.10 Apache-2.0, PP-OCRv6 mobile models Apache-2.0
+(PaddleOCR release), `onnxruntime` 1.32 MIT, `opencv-python-headless` 5.1
+Apache-2.0. Apple Vision uses the OS framework and the Swift toolchain already
+on the machine; nothing is downloaded.
 
-| Component | Version | Licence |
-| --- | --- | --- |
-| `rapidocr` | 3.10.0 | Apache-2.0 |
-| PP-OCRv6 / PP-OCR mobile models | shipped by rapidocr | Apache-2.0 (PaddleOCR model release) |
-| `onnxruntime` | 1.32.0 | MIT |
-| `opencv-python-headless` | 5.1.0 | Apache-2.0 |
+## Mirage (vision understanding + optional text)
 
-`lvb doctor` reports the backend and whether it initialises. To use the system
-Tesseract instead, set `LVB_OCR_BACKEND=tesseract`; it is a fallback, not the
-default, because its layout output is poorer for tables and diagrams.
+`Cactus-Compute/mirage` is the local vision model behind the scene description,
+generic object list and figure naming. It is an optional dependency:
+
+```bash
+engine/.venv/bin/python -m pip install cactus-compute
+```
+
+| Property | Value |
+| --- | --- |
+| Parameters | 51.3 M |
+| Weight size | ~21.6 MB at 2-bit (~0.24 GB at 16-bit) |
+| Encoder input | 512×512 px, 16×16 patch grid |
+| Output boxes | relative 0–1000 |
+| Text reader | resizes crops to height 48, slides 48×320 windows with 96 px overlap |
+| Scripts | Latin only |
+| Licence | Apache-2.0 (`cactus-compute` 4.3.1) |
+| Network | weights downloaded once from the Cactus CDN at first use; never at analysis time |
+
+Because the encoder canvas is 512 px, wide pages are **tiled with overlap** before
+Mirage sees them (default 512 px tiles, 128 px overlap, capped at 48 tiles), and
+tile-local boxes are mapped back to global normalised coordinates. Tiling is what
+makes Mirage OCR usable: on the maths acceptance image the full-frame read lost
+most of the paragraph, while the tiled read returned the complete sentence and
+all four option labels.
+
+`lvb doctor` reports whether the package is installed, and whether scene and
+figure stages are on. Set `LVB_MIRAGE_VISION=0` to disable the understanding
+stage. Telemetry is disabled in-process (`CACTUS_TELEMETRY=0`, `DO_NOT_TRACK=1`)
+before the model is constructed.
+
 
 ## Optional vision-language model (off by default)
 

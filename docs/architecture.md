@@ -25,9 +25,9 @@ Stage ids are also the progress labels shown in the UI, in this order:
 | --- | --- | --- |
 | `loading` | `pipeline/image_io/loader.py` | Validate extension, decode, reject corrupt/tiny/huge, correct EXIF orientation, flatten alpha onto white, build a bounded working copy. |
 | `preprocessing` | `pipeline/preprocessing/basic.py` | Contrast/scale preparation; measurements that later stages reuse. |
-| `extracting_text` | `pipeline/ocr/rapidocr_backend.py`, `ocr/layout.py` | OCR polygons → boxes; group words into lines and blocks with reading order. |
+| `extracting_text` | `pipeline/ocr/`, `ocr/layout.py` | Read text with the best local reader (`apple_vision` on macOS, `mirage`, `rapidocr` or `tesseract`); polygons → boxes; group words into lines and blocks with reading order. |
 | `analysing_layout` | `pipeline/classification/classifier.py` | Evidence-gated image type scoring. |
-| `reconstructing` | `tables/`, `charts/`, `diagrams/`, `relationships/`, `vlm/` | Type-specific structure, then relationships, then optional VLM notes. |
+| `reconstructing` | `tables/`, `charts/`, `diagrams/`, `figures`, `mirage/`, `relationships/`, `vlm/` | Type-specific structure, then Mirage scene/object description, drawn figures with markers, then relationships, then optional VLM notes. |
 | `generating` | `validation/validator.py`, `export/markdown.py` | Repair the IR, drop unsupportable claims, render three Markdown modes. |
 | `ready` | `pipeline/runner.py` | Result handed to the caller. |
 
@@ -35,7 +35,7 @@ Stage ids are also the progress labels shown in the UI, in this order:
 cancelled job stops between stages. A single `Document` is built as the pipeline
 runs; nothing is re-derived at export time.
 
-## The IR (`engine/lvb/ir.py`, version `1.0`)
+## The IR (`engine/lvb/ir.py`, version `1.1`)
 
 The contract between stages, the API and the UI.
 
@@ -46,13 +46,22 @@ The contract between stages, the API and the UI.
 - **`Table` / `TableCell`** — row/column indices, header flag, confidence.
 - **`ChartInfo` / `AxisInfo` / `ChartSeries`** — type, title, axes with ticks and
   units, series with legend colour and coarse trend.
+- **`VisualObject` / `SceneInfo`** — Mirage's model-assisted reading: a one-line
+  scene summary plus named objects with an approximate box, colour and one-line
+  description. Explicitly labelled model-assisted in the export, never mixed
+  into measured text.
+- **`FigureInfo` / `FigureMarker`** — a drawn figure (star, triangle, …), its
+  point count when known, and small markers attached to it. Each marker carries
+  an `angle_deg` measured from the figure's own centre and a coarse 8-way
+  `position` (`left`, `top-right`, …), plus a confidence.
 - **`Relationship`** — `source`, `relation` (`points_to`, `inside`,
   `belongs_to`, …), `target`, `status` (`observed` / `candidate` /
   `uncertain`), `basis` (`arrow`, `geometry`, `alignment`, `colour`, `vlm`,
   `user`), confidence and an optional note.
 - **`Uncertainty`** — plain-language text, severity, related region ids.
 - **`Document`** — image meta, types and reasons, features, regions, tables,
-  chart, relationships, uncertainties, VLM notes, stage timings, engine info.
+  chart, figures, scene, relationships, uncertainties, VLM notes, stage timings,
+  engine info (including `vision_model`).
 
 Coordinates stay normalised end to end; only CV code converts to pixels.
 
@@ -122,6 +131,49 @@ band. Legend swatches are small saturated patches near labels, matched to plot
 colours by hue. Series direction is a coarse comparison of where the coloured
 pixels sit left versus right. Plotted values are deliberately not inferred.
 
+## Vision understanding (Mirage)
+
+Two different questions are answered by two different means, on purpose:
+
+- **Naming the scene** is a model job. `MirageVision.describe()` asks the local
+  `Cactus-Compute/mirage` package for a scene summary and a generic object list
+  and stores the result as `SceneInfo` / `VisualObject`. These are labelled
+  "model-assisted interpretation" in every export; they are never merged into
+  extracted text or measured coordinates. The model is optional: if the package
+  is missing or fails, the stage records a warning and the rest of the pipeline
+  continues.
+
+- **Measuring marker positions** is a geometry job. The model returns the same
+  `top` for every marker panel and cannot be trusted to place a circle or a
+  cross; contours can. So a figure is described by `shape` (model-assisted name)
+  plus `point_count` and marker angles (measured).
+
+### Finding a figure panel
+
+A worksheet figure stands alone inside a small box. The finder looks for a
+**closed interior loop** that looks like a polygon-shaped hole: fill ratio
+`0.60–0.88`, roundness `0.62–0.82`, 4–7 convex-hull vertices, aspect `0.6–1.7`.
+That describes the hexagon inside a star and rejects table cells, radio buttons
+and photo blobs. The panel box is the loop box grown 2.0× so the star's points
+and any marker standing on them stay inside.
+
+### Locating the markers
+
+- A **circle** marker encloses a round hole. Holes with roundness above `0.78`
+  and a near-square aspect, away from the figure's centre, are circles. This is
+  the reliable one.
+- A **cross** marker is not a closed loop: it is drawn across the figure's
+  outline, so its stroke merges into the figure and it never appears as a hole.
+  It is found instead from its pale shaded fill: the figure's lines cut the fill
+  into two or three short arms that cluster around one radial direction. The
+  arm cluster gives the position; the spread of the arms lowers the confidence.
+  Crosses therefore report lower confidence than circles, and the export says so
+  rather than hiding it.
+
+Positions are reported both as an angle (image coordinates: 0° = right, 90° =
+down) and a coarse 8-way sector, so two options can be compared without reading
+numbers.
+
 ## HTTP service (`engine/lvb/service/api.py`)
 
 | Method | Path | Purpose |
@@ -176,6 +228,12 @@ engine's paste endpoint, which the UI does not use (it uploads files directly).
 - `engine/tests/test_samples.py` — freezes what each bundled sample is
   classified as, reads, tabulates and asserts, so quality drift is a failing
   test rather than a surprise. `samples/expected/*.json` is that contract.
+- `engine/tests/test_mirage_ocr.py` — tile planning and fragment stitching
+  without loading the model: coverage, overlap, bounded tile count, and that
+  overlapping fragments join without duplicating words.
+- `engine/tests/test_figures.py` — sector mapping, empty-page rejection, and the
+  five-panel acceptance image (circle and cross position per figure, and that
+  crosses are reported as less certain than circles).
 - `apps/desktop/scripts/ui-check.mjs` — Playwright (installed Chrome) walks the
   empty state, all four samples, mode switching, the question flow and rotate;
   fails on console errors. Screenshots land in `$TMPDIR/lvb-ui/`.

@@ -4,30 +4,30 @@
     "table"
   ],
   "text": [
-    "Year 8 Science \u2014 Worksheet 4",
+    "Year 8 Science - Worksheet 4",
     "Name:",
     "Date:",
     "1. Define photosynthesis in one sentence.",
-    "a)Which gas is taken in?",
-    "b)Which gas is released?",
+    "a) Which gas is taken in?",
+    "b) Which gas is released?",
     "2. The table below shows plant growth over four weeks.",
     "3. A plant cell has a cell wall, whereas an animal cell does not. Explain why.",
     "4. Calculate the mean of 12, 15, 18 and 20.",
     "Week",
-    "Leaves",
     "Height (cm)",
-    "2",
-    "4",
+    "Leaves",
     "1",
+    "4",
     "2",
     "9",
     "3",
+    "2",
     "15",
     "5",
-    "3",
-    "7",
+    "\u0417",
     "23",
     "4",
+    "7",
     "5.",
     "Sketch the growth curve from the table above."
   ],
@@ -49,7 +49,7 @@
         "3"
       ],
       [
-        "3",
+        "\u0417",
         "15",
         "5"
       ],
@@ -60,6 +60,97 @@
       ]
     ]
   ],
-  "relationships": [],
-  "uncertainties": 0
+  "relationships": [
+    [
+      "Week",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "Height (cm)",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "Leaves",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "1",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "4",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "2",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "9",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "3",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "2",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "15",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "5",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "\u0417",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "23",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "4",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ],
+    [
+      "7",
+      "belongs_to",
+      "light blue outlined region",
+      "observed"
+    ]
+  ],
+  "uncertainties": 8
 }

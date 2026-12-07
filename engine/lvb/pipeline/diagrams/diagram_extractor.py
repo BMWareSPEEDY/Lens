@@ -73,7 +73,7 @@ def extract_diagram(
     *,
     types: list[str],
 ) -> DiagramExtraction:
-    if "diagram" not in types and "screenshot" not in types:
+    if "diagram" not in types and "screenshot" not in types and "worksheet" not in types and "document" not in types:
         return DiagramExtraction()
 
     w, h = img.size

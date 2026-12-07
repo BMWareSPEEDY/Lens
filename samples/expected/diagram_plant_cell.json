@@ -7,8 +7,8 @@
     "Cell wall",
     "Chloroplast",
     "Cell membrane",
-    "Nucleus",
     "Cytoplasm",
+    "Nucleus",
     "Vacuole"
   ],
   "tables": [],
@@ -32,15 +32,15 @@
       "observed"
     ],
     [
-      "Nucleus",
-      "points_to",
-      "grey oval outlined region",
-      "observed"
-    ],
-    [
       "Cytoplasm",
       "points_to",
       "green large outlined boundary",
+      "observed"
+    ],
+    [
+      "Nucleus",
+      "points_to",
+      "grey oval outlined region",
       "observed"
     ],
     [

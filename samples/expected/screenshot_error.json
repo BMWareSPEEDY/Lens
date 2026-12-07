@@ -3,22 +3,29 @@
     "screenshot"
   ],
   "text": [
-    "Terminal \u2014 local-vision-bridge",
+    "Terminal - local-vision-bridge",
     "$ python -m lvb.cli process samples/input/worksheet.png",
-    "Loading image ... ok",
-    "Running OCR ...",
+    "Loading image... ok",
+    "Running OCR...",
     "Traceback (most recent call last):",
     "File \"lvb/cli.py\", line 84, in process",
-    "result = pipeline.run(path)",
-    "na, no n o rob",
+    "result = pipeline.run (path)",
+    "ValueError: unsupported image mode 'RGBA'",
     "Suggested fix: convert the image to RGB before OCR.",
     "Error details",
     "Stage: 3 of 7 (OCR)",
     "Code: LVB_E_IMAGE_MODE",
-    "Copy log",
-    "Dismiss"
+    "Dismiss",
+    "Copy log"
   ],
   "tables": [],
-  "relationships": [],
+  "relationships": [
+    [
+      "Copy log",
+      "belongs_to",
+      "blue filled region",
+      "observed"
+    ]
+  ],
   "uncertainties": 1
 }

@@ -16,20 +16,24 @@ Working MVP, developed against the four bundled samples.
 
 | Sample | Detected as | Structure recovered | Time (M5 Pro) |
 | --- | --- | --- | --- |
-| `diagram_plant_cell.png` | Diagram (85%) | 6 label→shape links (5 observed, 1 candidate), 1 containment | ~0.33 s |
-| `chart_temperature.png` | Chart (100%) | line chart, axis titles and ticks, legend→colour, 2 trends | ~0.31 s |
-| `worksheet_science.png` | Worksheet + Table (71%) | 5×3 table reconstructed exactly, 26 text lines in order | ~0.43 s |
-| `screenshot_error.png` | Screenshot (74%) | terminal text, one low-confidence read flagged | ~0.45 s |
+| `diagram_plant_cell.png` | Diagram (85%) | 6 label→shape links (5 observed, 1 candidate), 1 containment | ~0.47 s |
+| `chart_temperature.png` | Chart (100%) | line chart, axis labels and ticks, 2 named series | ~0.33 s |
+| `worksheet_science.png` | Worksheet + Table (70%) | 5×3 table reconstructed exactly, 26 text lines in order | ~0.60 s |
+| `screenshot_error.png` | Screenshot (73%) | terminal text, 14/14 lines exact | ~0.45 s |
 
-41 automated tests pass, including a frozen summary of every sample. See
-[docs/evaluation.md](docs/evaluation.md) for the method and
-[docs/product-spec.md](docs/product-spec.md) for scope.
+A private screenshot of a rotation/reflection question is also pinned: five
+star options, each with a circle and a cross located from the figure's own
+centre. 62 automated tests pass, including a frozen summary of every sample and
+that figure table. See [docs/evaluation.md](docs/evaluation.md) for the method
+and [docs/product-spec.md](docs/product-spec.md) for scope.
 
 ## Requirements
 
 - macOS (developed on macOS 27 / Apple M5 Pro; other platforms untested)
 - Python 3.12–3.13
 - Node 20+ and Rust 1.77+ (for the desktop shell)
+- Optional: [cactus-compute](https://pypi.org/project/cactus-compute/) for the
+  local Mirage model (scene description, figure naming)
 - Optional: [Ollama](https://ollama.com) with a vision model, only if you turn
   on model-assisted notes
 
@@ -41,6 +45,7 @@ The engine is usable on its own from the command line.
 cd engine
 python3.13 -m venv .venv          # or: uv venv --python 3.13 .venv
 .venv/bin/pip install -e ".[dev]" # or: uv pip install -e ".[dev]"
+.venv/bin/pip install -e ".[vision]"  # optional: Cactus Mirage (scene + figures)
 .venv/bin/python -m lvb.cli doctor
 ```
 
@@ -85,8 +90,15 @@ The shell finds `engine/.venv/bin/python` automatically. Override with
 ```
 image → validate/normalise → preprocess → OCR + layout → classify
       → specialised extraction (table | chart | diagram)
+      → Mirage scene/objects → drawn figures + markers
       → relationships → validate IR → Markdown
 ```
+
+Text is read by the best local reader present: Apple Vision on macOS, else the
+tiled Mirage reader, else RapidOCR (`LVB_OCR_BACKEND` forces one). Mirage also
+names the scene and describes objects, and names each drawn figure; marker
+positions are measured geometrically because the model cannot place them
+reliably. Model-assisted text is always labelled as interpretation.
 
 Three rules shape the output:
 
@@ -136,6 +148,11 @@ models/                 notes on local models (no binaries committed)
 - Charts yield type, title, axis labels, ticks, legend, series colours and a
   coarse trend direction — not the underlying data points.
 - Borderless tables are handled conservatively; complex merged cells are not.
+- Figure markers are validated on printed star options; hand-drawn or
+  perspective-skewed figures are untested. Crosses are reported as less certain
+  than circles because their outline merges into the figure.
+- Mirage's text reader is Latin-only and weaker than Apple Vision on dense small
+  print; it is a fallback where Apple Vision is unavailable.
 - Rotate is supported; crop/region selection is not implemented yet.
 - The packaged `.app` does not bundle the Python runtime automatically; `npm
   run app` is the supported path today.

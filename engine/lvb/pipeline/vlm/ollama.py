@@ -60,7 +60,7 @@ class OllamaVlm:
     # -- availability ----------------------------------------------------
     def available(self) -> bool:
         try:
-            r = httpx.get(f"{self.cfg.vlm_base_url}/api/tags", timeout=2.0)
+            r = httpx.get(f"{self.cfg.vlm_base_url}/api/tags", timeout=2.0, trust_env=False)
             if r.status_code != 200:
                 return False
             names = [m.get("name", "") for m in r.json().get("models", [])]

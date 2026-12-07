@@ -15,3 +15,5 @@ apps/desktop/src-tauri/gen/
 *.log
 .DS_Store
 samples/output/
+# Private acceptance images; never committed. Tests skip when absent.
+samples/private/

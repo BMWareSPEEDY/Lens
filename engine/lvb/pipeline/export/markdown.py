@@ -7,7 +7,7 @@ the product's promise.
 
 from __future__ import annotations
 
-from lvb.ir import ChartSeries, Document, Region, Relationship
+from lvb.ir import ChartSeries, Document, FigureInfo, Region, Relationship
 
 PROMPT_WRAPPER = (
     "You are receiving a text reconstruction of an image, not the original image. "
@@ -108,11 +108,31 @@ def _overview(doc: Document) -> str | None:
         parts.append(f"a {t.n_rows}x{t.n_cols} table")
     if doc.chart:
         parts.append(f"a {doc.chart.chart_type} chart")
+    if doc.figures:
+        parts.append(
+            f"{len(doc.figures)} drawn figure{'s' if len(doc.figures) != 1 else ''}"
+        )
     if not parts:
         return None
     joined = ", ".join(parts[:-1])
     tail = parts[-1] if len(parts) == 1 else f"and {parts[-1]}"
     return f"The image contains {joined + (' ' if joined else '')}{tail}."
+
+
+def _figure_line(index: int, fig: FigureInfo) -> str:
+    shape = fig.shape or "drawn figure"
+    bits = [f"**Figure {index}**: {shape}"]
+    for marker in fig.markers:
+        if marker.kind == "circle":
+            label = "small circle"
+        elif marker.kind == "cross":
+            label = "small cross"
+        else:
+            label = "small marker"
+        bits.append(f"{label} at {marker.position} ({marker.angle_deg:.0f}°)")
+    if not fig.markers:
+        bits.append("no attached markers detected")
+    return "; ".join(bits) + "."
 
 
 def _structure_sections(doc: Document) -> list[str]:
@@ -158,6 +178,19 @@ def _structure_sections(doc: Document) -> list[str]:
         if c.series:
             out.append("- Series:")
             out.extend("  " + _series_line(s) for s in c.series)
+        out.append("")
+
+    if doc.figures:
+        out.append("### Figures")
+        out.append("")
+        out.append(
+            "Marker positions are measured from each figure's own centre, so they "
+            "can be compared across options. Angles use image coordinates "
+            "(0° = right, 90° = down)."
+        )
+        out.append("")
+        for index, fig in enumerate(doc.figures, start=1):
+            out.append("- " + _figure_line(index, fig))
         out.append("")
 
     objects = [r for r in doc.regions if r.kind == "object"]
@@ -207,6 +240,30 @@ def render_detailed(doc: Document, *, include_wrapper: bool = True,
             lines.append("The model asked for these to be verified:")
             for text in ambiguous:
                 lines.append(f"- {text}")
+        lines.append("")
+
+    if doc.scene and (doc.scene.summary or doc.scene.objects or doc.scene.relations):
+        lines.append("## Visual description")
+        lines.append("")
+        lines.append(
+            f"_Model-assisted by the local `{doc.scene.model or 'vision model'}`. "
+            "These are interpretations, not measurements; the extracted text and "
+            "geometry below are the primary evidence._"
+        )
+        lines.append("")
+        if doc.scene.summary:
+            lines.append(f"- Scene: {doc.scene.summary}")
+        for obj in doc.scene.objects[:12]:
+            where = f" ({obj.position})" if obj.position else ""
+            details = ", ".join(
+                f"{key}: {value}"
+                for key, value in obj.attributes.items()
+                if key != "position" and not isinstance(value, (dict, list))
+            )
+            suffix = f" — {details}" if details else ""
+            lines.append(f"- {obj.name}{where}{suffix}")
+        if doc.scene.relations:
+            lines.append("- Relations: " + "; ".join(doc.scene.relations))
         lines.append("")
 
     text_regions = [r for r in doc.regions if r.kind == "text" and (r.text or "").strip()]
@@ -287,6 +344,12 @@ def render_concise(doc: Document) -> str:
         t = doc.tables[0]
         header = t.grid()[0] if t.grid() else []
         lines.append(f"Table: {t.n_rows} rows x {t.n_cols} columns; header: {', '.join(header)}")
+
+    if doc.figures:
+        lines.append(
+            "Figures: "
+            + " | ".join(_figure_line(i, f) for i, f in enumerate(doc.figures, start=1))
+        )
 
     strong = [r for r in doc.relationships if r.band in ("high", "medium")]
     if strong:

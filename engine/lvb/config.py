@@ -34,14 +34,23 @@ class Limits:
 @dataclass
 class EngineConfig:
     # OCR
-    ocr_backend: str = "rapidocr"         # "rapidocr" | "tesseract"
+    ocr_backend: str = "auto"             # "auto" | "mirage" | "apple_vision" | "rapidocr" | "tesseract"
     ocr_min_confidence: float = 0.30      # below this, keep the region but flag it
     ocr_use_angle_cls: bool = True
+
+    # Mirage
+    # The model's canvas is 512 px, so a wider image is tiled before OCR.
+    mirage_tile_px: int = 512
+    mirage_tile_overlap_px: int = 128
+    mirage_max_tiles: int = 48
+    enable_mirage_vision: bool = True     # scene + objects + relations
+    mirage_language: str | None = None
 
     # Layout / structure
     enable_tables: bool = True
     enable_charts: bool = True
     enable_diagrams: bool = True
+    enable_figures: bool = True
     enable_relationships: bool = True
 
     # Vision-language model (optional, off by default; never used silently)
@@ -66,6 +75,13 @@ class EngineConfig:
         cfg = cls()
         cfg.ocr_backend = os.environ.get("LVB_OCR_BACKEND", cfg.ocr_backend)
         cfg.enable_vlm = _env_flag("LVB_ENABLE_VLM", cfg.enable_vlm)
+        cfg.enable_mirage_vision = _env_flag(
+            "LVB_MIRAGE_VISION", cfg.enable_mirage_vision
+        )
+        if os.environ.get("LVB_MIRAGE_TILE_PX"):
+            cfg.mirage_tile_px = int(os.environ["LVB_MIRAGE_TILE_PX"])
+        if os.environ.get("LVB_MIRAGE_LANGUAGE"):
+            cfg.mirage_language = os.environ["LVB_MIRAGE_LANGUAGE"]
         return cfg
 
     def public(self) -> dict:
@@ -75,7 +91,9 @@ class EngineConfig:
             "enable_tables": self.enable_tables,
             "enable_charts": self.enable_charts,
             "enable_diagrams": self.enable_diagrams,
+            "enable_figures": self.enable_figures,
             "enable_relationships": self.enable_relationships,
+            "enable_mirage_vision": self.enable_mirage_vision,
             "enable_vlm": self.enable_vlm,
             "vlm_model": self.vlm_model if self.enable_vlm else None,
         }
