@@ -98,14 +98,37 @@ def validate(doc: Document) -> list[str]:
         doc.chart.series = unique_series
 
     # --- uncertainty coverage -----------------------------------------
-    for r in doc.regions:
-        if r.kind == "text" and r.band == "needs_review" and (r.text or "").strip():
-            doc.add_uncertainty(
-                f"The text “{(r.text or '').strip()}” was read with low confidence "
-                f"({(r.confidence or 0):.2f}); verify the characters.",
-                severity="low",
-                related=[r.id],
-            )
+    low_confidence = [
+        r
+        for r in doc.regions
+        if r.kind == "text" and r.band == "needs_review" and (r.text or "").strip()
+    ]
+    # Eight one-character notes in a row ("The text “1” was read with low
+    # confidence…") is noise, not caution, and trains the reader to skip the
+    # list. Short values are grouped; anything with words keeps its own note.
+    short = [r for r in low_confidence if len((r.text or "").strip()) <= 3]
+    if len(short) >= 4:
+        distinct: list[str] = []
+        for region in short:
+            value = (region.text or "").strip()
+            if value not in distinct:
+                distinct.append(value)
+        values = ", ".join(distinct[:10])
+        doc.add_uncertainty(
+            f"{len(distinct)} distinct values were read with low confidence; check "
+            f"them against the image: {values}.",
+            severity="low",
+            related=[r.id for r in short[:10]],
+        )
+        low_confidence = [r for r in low_confidence if r not in short]
+
+    for r in low_confidence:
+        doc.add_uncertainty(
+            f"The text “{(r.text or '').strip()}” was read with low confidence "
+            f"({(r.confidence or 0):.2f}); verify the characters.",
+            severity="low",
+            related=[r.id],
+        )
 
     if not doc.regions and not doc.tables and not doc.chart:
         doc.add_uncertainty(

@@ -27,7 +27,8 @@ Stage ids are also the progress labels shown in the UI, in this order:
 | `preprocessing` | `pipeline/preprocessing/basic.py` | Contrast/scale preparation; measurements that later stages reuse. |
 | `extracting_text` | `pipeline/ocr/`, `ocr/layout.py` | Read text with the best local reader (`apple_vision` on macOS, `mirage`, `rapidocr` or `tesseract`); polygons → boxes; group words into lines and blocks with reading order. |
 | `analysing_layout` | `pipeline/classification/classifier.py` | Evidence-gated image type scoring. |
-| `reconstructing` | `tables/`, `charts/`, `diagrams/`, `figures`, `mirage/`, `relationships/`, `vlm/` | Type-specific structure, then Mirage scene/object description, drawn figures with markers, then relationships, then optional VLM notes. |
+| `reconstructing` | `tables/`, `charts/`, `diagrams/`, `figures`, `mirage/`, `relationships/` | Type-specific structure, then Mirage scene/object description, drawn figures with markers, then relationships. |
+| `reading` | `pipeline/vlm/` | The local page reader: one vision model explains what the page says. Skipped with a warning when no model is installed. |
 | `generating` | `validation/validator.py`, `export/markdown.py` | Repair the IR, drop unsupportable claims, render three Markdown modes. |
 | `ready` | `pipeline/runner.py` | Result handed to the caller. |
 
@@ -35,7 +36,7 @@ Stage ids are also the progress labels shown in the UI, in this order:
 cancelled job stops between stages. A single `Document` is built as the pipeline
 runs; nothing is re-derived at export time.
 
-## The IR (`engine/lvb/ir.py`, version `1.1`)
+## The IR (`engine/lvb/ir.py`, version `1.2`)
 
 The contract between stages, the API and the UI.
 
@@ -59,9 +60,13 @@ The contract between stages, the API and the UI.
   `uncertain`), `basis` (`arrow`, `geometry`, `alignment`, `colour`, `vlm`,
   `user`), confidence and an optional note.
 - **`Uncertainty`** — plain-language text, severity, related region ids.
+- **`Reading`** — the page reader's semantic answer: `summary`, `page_kind`,
+  the verbatim `question_text`, a `ReadingFormula` (`latex`, `plain`, `parts`),
+  a concrete `figure` description, `options`, `asks`, `unclear`, and the model
+  name. Always interpretation; never merged into text or coordinates.
 - **`Document`** — image meta, types and reasons, features, regions, tables,
-  chart, figures, scene, relationships, uncertainties, VLM notes, stage timings,
-  engine info (including `vision_model`).
+  chart, figures, scene, reading, relationships, uncertainties, stage timings,
+  engine info (including `vlm_used` and `vlm_model`).
 
 Coordinates stay normalised end to end; only CV code converts to pixels.
 
@@ -174,11 +179,43 @@ Positions are reported both as an angle (image coordinates: 0° = right, 90° =
 down) and a coarse 8-way sector, so two options can be compared without reading
 numbers.
 
+## The page reading
+
+Two local models do different jobs, and the split matters:
+
+- **Mirage (51M parameters)** names shapes and scene objects cheaply. It does not
+  read a page, and its "text block" guesses are dropped because OCR reads text
+  better.
+- **The page reader** (Ollama, e.g. `gemma4:e2b`) reads the whole page and answers
+  the questions a person would: what is this page, what does it ask, what is the
+  formula, what is in the figure, what are the options. This is the stage that
+  turns a shattered formula into a usable question.
+
+The reader is a separate IR node (`Reading`) and a separate Markdown section that
+leads the document. The evidence underneath is unchanged: extracted text,
+regions, tables, figures and timings. Three rules keep the interpretation honest:
+
+1. **It never supplies text or coordinates.** OCR and CV own those. A formula
+   the reader returns is shown as LaTeX plus a plain-language reading, not as
+   extracted text.
+2. **Placeholders are not content.** A model that writes `"figure": "empty"` or
+   echoes the prompt's `["A ...", "B ..."]` has not read the page; those values
+   are discarded, and options are only kept when at least two entries are
+   lettered or numbered.
+3. **No model, no pretence.** When the model is missing the job still succeeds,
+   the output says no semantic reading was produced, and OCR formula fragments
+   are shown clearly marked as fragments rather than presented as a formula.
+
+The reader is on by default and costs 2–8 s on an M5 Pro depending on page size. `LVB_ENABLE_VLM=0`,
+`lvb process --no-vlm` or `use_vlm: false` in the API turns it off; the desktop
+app follows the engine, and shows `reading with <model>` or `text only` in the
+status line. Health reports `vlm_available` / `vlm_model`, cached for 30 s.
+
 ## HTTP service (`engine/lvb/service/api.py`)
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/health` | status, version, stages (used to wait for startup) |
+| GET | `/api/health` | status, version, stage list, page-reader availability |
 | GET | `/api/config` | modes, stage labels, limits |
 | POST | `/api/images` | multipart upload → image id + preview URL |
 | POST | `/api/images/paste` | data-URL upload (clipboard) |

@@ -20,7 +20,15 @@ from lvb.ir import BBox, SceneInfo, VisualObject
 from lvb.pipeline.mirage.runtime import get_mirage
 
 # Names that only duplicate what OCR already returns.
-_TEXT_NAMES = re.compile(r"^(text|text label|label|writing|handwriting|word)$", re.IGNORECASE)
+_TEXT_NAMES = re.compile(
+    r"^(text|text label|label|writing|handwriting|word|text block|text line|"
+    r"text box|textbox|line of text|paragraph|sentence|body text|caption|"
+    r"heading|title)$",
+    re.IGNORECASE,
+)
+
+# The page itself. Always present, never informative.
+_PAGE_NAMES = re.compile(r"^(document|page|paper|sheet|whiteboard)$", re.IGNORECASE)
 
 MAX_OBJECTS = 20
 
@@ -92,8 +100,9 @@ class MirageVision:
         seen: set[tuple[str, int, int]] = set()
         for raw in result.get("objects", []) or []:
             name = (raw.get("name") or "").strip()
-            if not name or _TEXT_NAMES.match(name):
-                # OCR reads text better than a 51M-parameter captioner does.
+            if not name or _TEXT_NAMES.match(name) or _PAGE_NAMES.match(name):
+                # OCR reads text better than a 51M-parameter captioner does, and
+                # "document (center) - color: white" describes every page.
                 continue
             score = float(raw.get("score") or 0.0)
             if score < 0.45:

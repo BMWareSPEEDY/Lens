@@ -27,7 +27,10 @@ page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
 
 await page.goto("http://localhost:1420/", { waitUntil: "networkidle" });
 await page.waitForFunction(
-  () => document.querySelector("#engine-text")?.textContent === "Engine ready",
+  () =>
+    document
+      .querySelector("#engine-text")
+      ?.textContent?.startsWith("Engine ready"),
   { timeout: 30_000 },
 );
 await page.screenshot({ path: join(out, "01-empty.png"), fullPage: true });
@@ -109,6 +112,7 @@ for (const [label, file] of [
 }
 
 const report = {
+  engineText: await page.locator("#engine-text").textContent(),
   chip,
   stages,
   uncertainties,

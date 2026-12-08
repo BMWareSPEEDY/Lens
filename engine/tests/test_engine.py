@@ -400,3 +400,23 @@ def test_validator_keeps_uncertainties_for_flagged_regions():
     doc = _doc()
     validate(doc)
     assert doc.uncertainties, "low-confidence text must surface as an uncertainty"
+
+
+def test_validator_groups_short_low_confidence_values():
+    """Six one-character notes are noise; one grouped note is a warning."""
+    doc = _doc()
+    for index, value in enumerate(["1", "2", "3", "4", "5", "6"]):
+        doc.regions.append(
+            Region(
+                id=f"num_{index}",
+                kind="text",
+                bbox=BBox(x0=0.1, y0=0.6 + index * 0.03, x1=0.12, y1=0.62 + index * 0.03),
+                text=value,
+                confidence=0.5,
+            )
+        )
+    validate(doc)
+    grouped = [u for u in doc.uncertainties if "distinct values" in u.text]
+    assert len(grouped) == 1
+    assert "1, 2, 3, 4, 5, 6" in grouped[0].text
+    assert not any("“3”" in u.text for u in doc.uncertainties)

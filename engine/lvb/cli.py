@@ -24,7 +24,10 @@ def _progress(stage: str, status: str, message: str) -> None:
 
 def cmd_process(args: argparse.Namespace) -> int:
     cfg = EngineConfig.from_env()
-    cfg.enable_vlm = args.vlm
+    if args.no_vlm:
+        cfg.enable_vlm = False
+    elif args.vlm:
+        cfg.enable_vlm = True
     pipeline = Pipeline(cfg)
 
     try:
@@ -176,7 +179,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=exporter.MODES, default=exporter.MODE_DETAILED)
     p.add_argument("--question", help="the question you plan to ask an AI")
     p.add_argument("--type", help="override the detected image type")
-    p.add_argument("--vlm", action="store_true", help="use the local vision model")
+    p.add_argument("--vlm", action="store_true", help="force the local page reader on")
+    p.add_argument("--no-vlm", action="store_true",
+                   help="skip the local page reader (text and geometry only)")
     p.add_argument("--json", help="also write the full IR as JSON")
     p.add_argument("--timings", action="store_true")
     p.set_defaults(func=cmd_process)

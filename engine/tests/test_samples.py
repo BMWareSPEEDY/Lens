@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from lvb.config import EngineConfig
 from lvb.pipeline.runner import Pipeline
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +30,10 @@ INPUT = ROOT / "samples" / "input"
 EXPECTED = ROOT / "samples" / "expected"
 UPDATE = os.environ.get("LVB_UPDATE_EXPECTED") == "1"
 SAMPLES = sorted(p.name for p in INPUT.glob("*.png"))
+
+# These samples pin text and geometry, so the page reader is off: it is a model
+# call, and a regression check should not depend on a model being installed.
+CFG = EngineConfig(enable_vlm=False)
 
 
 def summarise(doc) -> dict:
@@ -62,7 +67,7 @@ def test_sample_matches_expected(name):
     if not SAMPLES:
         pytest.skip("no sample images")
     expected_path = EXPECTED / f"{Path(name).stem}.json"
-    actual = summarise(Pipeline().analyze(path=INPUT / name).document)
+    actual = summarise(Pipeline(CFG).analyze(path=INPUT / name).document)
 
     if UPDATE:
         EXPECTED.mkdir(parents=True, exist_ok=True)

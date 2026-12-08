@@ -23,7 +23,7 @@ Working MVP, developed against the four bundled samples.
 
 A private screenshot of a rotation/reflection question is also pinned: five
 star options, each with a circle and a cross located from the figure's own
-centre. 62 automated tests pass, including a frozen summary of every sample and
+centre. 76 automated tests pass, including a frozen summary of every sample and
 that figure table. See [docs/evaluation.md](docs/evaluation.md) for the method
 and [docs/product-spec.md](docs/product-spec.md) for scope.
 
@@ -34,8 +34,11 @@ and [docs/product-spec.md](docs/product-spec.md) for scope.
 - Node 20+ and Rust 1.77+ (for the desktop shell)
 - Optional: [cactus-compute](https://pypi.org/project/cactus-compute/) for the
   local Mirage model (scene description, figure naming)
-- Optional: [Ollama](https://ollama.com) with a vision model, only if you turn
-  on model-assisted notes
+- Recommended: [Ollama](https://ollama.com) with a vision model. The local page
+  reader uses it to explain what the image *says*, which is most of the value.
+  Without it the output is text and geometry only.
+- Recommended once, if you use the reader: `ollama pull gemma4:e2b` (7.5 GB).
+  Any vision model works; set `LVB_VLM_MODEL` to choose one.
 
 ## Quick start
 
@@ -91,14 +94,22 @@ The shell finds `engine/.venv/bin/python` automatically. Override with
 image → validate/normalise → preprocess → OCR + layout → classify
       → specialised extraction (table | chart | diagram)
       → Mirage scene/objects → drawn figures + markers
-      → relationships → validate IR → Markdown
+      → relationships → local page reader → validate IR → Markdown
 ```
 
 Text is read by the best local reader present: Apple Vision on macOS, else the
 tiled Mirage reader, else RapidOCR (`LVB_OCR_BACKEND` forces one). Mirage also
 names the scene and describes objects, and names each drawn figure; marker
 positions are measured geometrically because the model cannot place them
-reliably. Model-assisted text is always labelled as interpretation.
+reliably.
+
+Then, when a vision model is installed in Ollama, a second local model reads the
+page and explains it: the question as printed, the formula in LaTeX and in words,
+what the diagram contains, the answer options, and what is being asked. That
+reading leads the Markdown; the OCR text and measured geometry stay underneath it
+as the checkable evidence, and the reading is always labelled as interpretation.
+It adds about 2–8 s, depending on the page. Without it, the output starts with a plain note that no
+semantic reading was produced.
 
 Three rules shape the output:
 
@@ -106,8 +117,8 @@ Three rules shape the output:
    estimated from pixels, and the output says so.
 2. **Separate observation from interpretation.** Relationships carry a status
    (`observed` / `candidate` / `uncertain`) and an evidence basis (`arrow`,
-   `geometry`, `alignment`, `vlm`, …). The optional local VLM's notes are
-   stored separately and labelled as interpretation.
+   `geometry`, `alignment`, `vlm`, …). The page reader's output is stored as a
+   separate `Reading` and labelled as interpretation.
 3. **Prefer silence to a guess.** A label is only linked to a shape through a
    leader line or containment. Proximity alone produces an uncertainty note,
    never a relationship.
@@ -121,7 +132,8 @@ The full design is in [docs/architecture.md](docs/architecture.md).
   session end, or when the engine stops.
 - Nothing is written to ordinary logs; the engine log records startup only.
 - The default pipeline makes no network requests. Ollama is only contacted when
-  model-assisted notes are explicitly enabled.
+  the local page reader is on (the default when a model is installed), and only
+  at `127.0.0.1:11434` unless you point `LVB_OLLAMA_URL` elsewhere.
 - Copy and export are the only ways content leaves the app.
 
 Details and the threat model: [docs/privacy.md](docs/privacy.md).

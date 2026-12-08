@@ -68,12 +68,11 @@ stage. Telemetry is disabled in-process (`CACTUS_TELEMETRY=0`, `DO_NOT_TRACK=1`)
 before the model is constructed.
 
 
-## Optional vision-language model (off by default)
+## The page reader (local vision-language model)
 
-Only contacted when model-assisted notes are explicitly enabled
-(`LVB_ENABLE_VLM=1`, `lvb process --vlm`, or `use_vlm` on a job). The model is
-not bundled and is not downloaded by this app: you install it yourself with
-Ollama, and the engine talks to `LVB_OLLAMA_URL` (default
+On by default when the model is installed; skipped with a warning when it is not.
+The model is not bundled and is not downloaded by this app: you install it
+yourself with Ollama, and the engine talks to `LVB_OLLAMA_URL` (default
 `http://127.0.0.1:11434`).
 
 The default is `gemma4:e2b`, chosen because it was already installed on the
@@ -91,13 +90,16 @@ before redistributing it or shipping it inside an app.
 
 Rules the engine enforces around the model:
 
-- output is stored as `VlmNote` and printed under **Model-assisted notes**, never
-  as extracted text, coordinates or relationships;
+- what it returns is stored as a `Reading` and printed under **What this image
+  shows**, never as extracted text, coordinates or relationships;
+- placeholders (`"empty"`, `"N/A"`, the prompt's own `"A ..."` example) are
+  discarded, and answer options are only kept when they look like real options;
 - the prompt asks for JSON and the response is discarded if it is malformed;
 - a missing model, a timeout or a bad response is a warning plus one uncertainty
   note, never a failed analysis;
 - `think: false` is sent because reasoning models otherwise spend the whole
-  token budget on hidden reasoning and return an empty answer.
+  token budget on hidden reasoning and return an empty answer;
+- `LVB_ENABLE_VLM=0`, `--no-vlm`, or `use_vlm: false` turns it off.
 
 ## What is deliberately not included
 

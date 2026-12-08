@@ -133,7 +133,9 @@ class AnalyzeRequest(BaseModel):
     question: str | None = None
     type_override: str | None = None
     mode: str = exporter.MODE_DETAILED
-    use_vlm: bool = False
+    # None means "follow the engine configuration", which is how the desktop
+    # app asks for the page reader without having to know whether it exists.
+    use_vlm: bool | None = None
 
 
 class PasteRequest(BaseModel):
@@ -174,13 +176,14 @@ def create_app(config: EngineConfig | None = None) -> FastAPI:
     pipeline_lock = threading.Lock()
     run_lock = threading.Lock()
 
-    def pipeline_for(use_vlm: bool) -> Pipeline:
+    def pipeline_for(use_vlm: bool | None) -> Pipeline:
         """One pipeline per VLM setting: model load is expensive, so cache it."""
+        enabled = cfg.enable_vlm if use_vlm is None else use_vlm
         with pipeline_lock:
-            if use_vlm not in pipelines:
-                job_cfg = replace(cfg, enable_vlm=use_vlm)
-                pipelines[use_vlm] = Pipeline(job_cfg)
-            return pipelines[use_vlm]
+            if enabled not in pipelines:
+                job_cfg = replace(cfg, enable_vlm=enabled)
+                pipelines[enabled] = Pipeline(job_cfg)
+            return pipelines[enabled]
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -224,14 +227,37 @@ def create_app(config: EngineConfig | None = None) -> FastAPI:
 
     # ---- health ---------------------------------------------------------
 
+    reader_cache: dict[str, Any] = {"checked": 0.0, "model": None}
+
+    def reader() -> dict[str, Any]:
+        """Whether the local page reader is usable, cached briefly.
+
+        The UI polls health while the engine starts, so an Ollama round trip on
+        every poll would be wasteful. Thirty seconds is short enough that
+        starting Ollama and reopening the app is picked up.
+        """
+        if time.time() - reader_cache["checked"] > 30:
+            from lvb.pipeline.vlm.ollama import OllamaVlm
+
+            reader_cache["checked"] = time.time()
+            reader_cache["model"] = (
+                cfg.vlm_model if cfg.enable_vlm and OllamaVlm(cfg).model_present() else None
+            )
+        return {
+            "available": reader_cache["model"] is not None,
+            "model": reader_cache["model"],
+        }
+
     @app.get("/api/health")
     def health() -> dict[str, Any]:
+        info = reader()
         return {
             "status": "ok",
             "version": __version__,
             "ir_version": IR_VERSION,
             "ocr_backend": cfg.ocr_backend,
-            "vlm_available": cfg.enable_vlm,
+            "vlm_available": info["available"],
+            "vlm_model": info["model"],
             "images": len(session.images),
             "jobs": len(session.jobs),
             "stages": [{"id": s, "label": STAGE_LABELS[s]} for s in STAGES],

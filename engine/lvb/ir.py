@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-IR_VERSION = "1.1"
+IR_VERSION = "1.2"
 
 RegionKind = Literal[
     "text",        # a text line or block recognised by OCR
@@ -256,15 +256,6 @@ class StageTiming(BaseModel):
     detail: str | None = None
 
 
-class VlmNote(BaseModel):
-    """A model-assisted observation. Never presented as extracted fact."""
-
-    text: str
-    kind: Literal["overview", "object", "ambiguity"] = "overview"
-    confidence: float = 0.5
-    model: str | None = None
-
-
 class VisualObject(BaseModel):
     """A non-text object proposed by a vision model.
 
@@ -279,6 +270,47 @@ class VisualObject(BaseModel):
     attributes: dict[str, Any] = Field(default_factory=dict)
     confidence: float | None = None
     source: str = "mirage"
+
+
+class ReadingFormula(BaseModel):
+    """A formula as a reading model understood it, in three complementary forms."""
+
+    latex: str | None = None            # renderable form
+    plain: str | None = None            # linear / spoken form for readers without LaTeX
+    parts: str | None = None            # what each symbol means
+
+
+class Reading(BaseModel):
+    """A semantic reading of the page, written for a text-only reader.
+
+    This is the layer that answers "what is this image actually saying". It is
+    model-assisted and always labelled as such: it never replaces the OCR text
+    or the measured geometry, it sits above them so a reader who cannot see the
+    image can understand it before checking the evidence.
+    """
+
+    summary: str | None = None
+    page_kind: str | None = None
+    question_text: str | None = None
+    formula: ReadingFormula | None = None
+    figure: str | None = None
+    options: list[str] = Field(default_factory=list)
+    asks: str | None = None
+    unclear: list[str] = Field(default_factory=list)
+    model: str | None = None
+    confidence: float | None = None
+
+    def is_empty(self) -> bool:
+        return not any(
+            [
+                self.summary,
+                self.question_text,
+                self.formula and (self.formula.latex or self.formula.plain),
+                self.figure,
+                self.options,
+                self.asks,
+            ]
+        )
 
 
 class SceneInfo(BaseModel):
@@ -355,9 +387,9 @@ class Document(BaseModel):
     tables: list[Table] = Field(default_factory=list)
     chart: ChartInfo | None = None
     scene: SceneInfo | None = None
+    reading: Reading | None = None
     figures: list[FigureInfo] = Field(default_factory=list)
     uncertainties: list[Uncertainty] = Field(default_factory=list)
-    vlm_notes: list[VlmNote] = Field(default_factory=list)
     timings: list[StageTiming] = Field(default_factory=list)
     engine: EngineInfo
     user_question: str | None = None

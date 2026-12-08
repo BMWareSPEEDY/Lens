@@ -37,6 +37,7 @@ STAGES = (
     "extracting_text",
     "analysing_layout",
     "reconstructing",
+    "reading",
     "generating",
     "ready",
 )
@@ -47,6 +48,7 @@ STAGE_LABELS = {
     "extracting_text": "Extracting text",
     "analysing_layout": "Analysing layout",
     "reconstructing": "Reconstructing visual structure",
+    "reading": "Reading the page",
     "generating": "Generating AI-ready context",
     "ready": "Ready for review",
 }
@@ -305,33 +307,48 @@ class Pipeline:
 
         # ---- optional local VLM --------------------------------------
         if self.cfg.enable_vlm:
-            emit("reconstructing", "started", "Asking the local vision model")
-            t = time.perf_counter()
             vlm = OllamaVlm(self.cfg)
-            try:
-                notes, error = vlm.annotate(payload.work, doc.full_text())
-            except Exception as exc:  # noqa: BLE001 - optional stage, never fatal
-                notes, error = [], f"vision model call failed: {exc}"
-            doc.timing("vlm", (time.perf_counter() - t) * 1000)
-            if error:
-                doc.warnings.append(error)
+            if not vlm.model_present():
+                # Worth saying once, and worth naming the command that fixes it:
+                # "enabled but did not answer" reads like a bug when the model
+                # was never installed.
+                doc.warnings.append(
+                    f"page reader not available: `{self.cfg.vlm_model}` was not "
+                    f"found at {self.cfg.vlm_base_url}"
+                )
                 doc.add_uncertainty(
-                    "The local vision model was enabled but did not answer, so this "
-                    "result is deterministic extraction only.",
+                    "No local page reader is installed, so this result is text and "
+                    f"geometry only. Install one with `ollama pull {self.cfg.vlm_model}`.",
                     severity="low",
                 )
             else:
-                doc.vlm_notes = notes
-                doc.engine.vlm_used = True
-                doc.engine.vlm_model = self.cfg.vlm_model
-                doc.engine.deterministic_only = False
-                overview_note = next((n for n in notes if n.kind == "overview"), None)
-                if overview_note:
-                    doc.overview = overview_note.text
+                emit("reading", "started", "Reading the page")
+                t = time.perf_counter()
+                try:
+                    reading, error = vlm.read_page(payload.work)
+                except Exception as exc:  # noqa: BLE001 - optional stage, never fatal
+                    reading, error = None, f"page reader failed: {exc}"
+                doc.timing("reading", (time.perf_counter() - t) * 1000)
+                if error or reading is None:
+                    doc.warnings.append(error or "page reader returned nothing")
+                    doc.add_uncertainty(
+                        "The local page reader did not answer, so this result is "
+                        "text and geometry only.",
+                        severity="low",
+                    )
+                else:
+                    doc.reading = reading
+                    doc.engine.vlm_used = True
+                    doc.engine.vlm_model = reading.model
+                    doc.engine.deterministic_only = False
+                    doc.overview = reading.summary
                     doc.overview_source = "vlm"
-                for note in notes:
-                    if note.kind == "ambiguity":
-                        doc.add_uncertainty(note.text, severity="low")
+                    if reading.unclear:
+                        doc.add_uncertainty(
+                            "The page reader could not read these confidently: "
+                            + "; ".join(reading.unclear) + ".",
+                            severity="medium",
+                        )
             check_cancel()
 
         # ---- validate + render ---------------------------------------

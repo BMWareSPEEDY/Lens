@@ -200,7 +200,16 @@ async function boot(): Promise<void> {
   }
 
   stages = health.stages;
-  setEngine("ready", "Engine ready");
+  if (health.vlm_available && health.vlm_model) {
+    setEngine("ready", `Engine ready · reading with ${health.vlm_model}`);
+    el.engineStatus.title =
+      `Local page reader: ${health.vlm_model} (Ollama, this machine)`;
+  } else {
+    setEngine("ready", "Engine ready · text only");
+    el.engineStatus.title =
+      "No local page reader found. Install a vision model in Ollama for a " +
+      "semantic reading of the page; text and geometry still work.";
+  }
   await loadSamples();
 }
 
@@ -217,13 +226,18 @@ async function engineInfo(): Promise<EngineInfo> {
   };
 }
 
-async function waitForHealth(): Promise<{ stages: Stage[] } | null> {
+type Health = {
+  status: string;
+  stages: Stage[];
+  vlm_available?: boolean;
+  vlm_model?: string | null;
+};
+
+async function waitForHealth(): Promise<Health | null> {
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
     try {
-      const body = await api!.request<{ status: string; stages: Stage[] }>(
-        "/api/health",
-      );
+      const body = await api!.request<Health>("/api/health");
       if (body.status === "ok") return body;
     } catch {
       /* not up yet */
@@ -382,7 +396,6 @@ async function analyse(): Promise<void> {
       question: lastQuestion || null,
       type_override: el.typeSelect.value || null,
       mode,
-      use_vlm: false,
     });
     currentJobId = job.job_id;
     await follow(job.job_id, token);

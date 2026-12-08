@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from lvb.config import EngineConfig
 from lvb.service import create_app
 
 SAMPLES = Path(__file__).resolve().parents[2] / "samples" / "input"
@@ -20,7 +21,9 @@ SAMPLES = Path(__file__).resolve().parents[2] / "samples" / "input"
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(create_app()) as c:
+    # No page reader: this test checks API wiring, not model quality, and it
+    # should not depend on a model being installed or on a 5-second call.
+    with TestClient(create_app(EngineConfig(enable_vlm=False))) as c:
         yield c
 
 
@@ -39,6 +42,11 @@ def test_health(client):
     assert body["status"] == "ok"
     assert body["ocr_backend"]
     assert next(s["id"] for s in body["stages"]) == "loading"
+    assert "reading" in [s["id"] for s in body["stages"]]
+    # The fixture runs without a page reader, so health must say so rather than
+    # letting the UI claim a reader it will not use.
+    assert body["vlm_available"] is False
+    assert body["vlm_model"] is None
 
 
 def test_config(client):

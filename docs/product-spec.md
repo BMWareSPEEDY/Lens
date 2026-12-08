@@ -51,8 +51,9 @@ not an AI chat, not an OCR suite, and not a workspace.
   change values, remove sections).
 - Review aids: detected type with confidence, uncertainty list, stage progress.
 - Stickiness: rotate, replace, clear session, copy, export `.md`.
-- Optional local VLM (Ollama) for interpretation notes, off by default, always
-  labelled and kept separate from extracted facts.
+- Local page reader (Ollama vision model) that explains what the page says,
+  on by default when the model is installed, always labelled and kept separate
+  from extracted facts. Degrades to a stated "text only" note without it.
 
 ### Out (explicitly)
 
@@ -65,7 +66,7 @@ not an AI chat, not an OCR suite, and not a workspace.
 ## User flow
 
 1. Open the app. It shows a drop zone and four sample images.
-2. Drop/paste an image. The right pane lists the seven stages while the engine
+2. Drop/paste an image. The right pane lists the stages while the engine
    works.
 3. When ready: detected type chips, any uncertainties, and the Markdown.
 4. The user edits the textarea if something is wrong.
@@ -80,18 +81,26 @@ Detailed mode always contains, in order:
 
 ```
 # Image context
-## Image type           detected type + confidence wording
-## Overview             one factual sentence
-[## Model-assisted notes]   only when the VLM was explicitly enabled
-## Extracted text       reading order; low-confidence lines tagged
-## Structure            tables / chart / relationships when present
-## Relationships        only observed or candidate links
-## Uncertainties        plain-language, each actionable
+## What this image shows  the page reader's answer: what the page says
+   ### Printed text       the question/instructions verbatim
+   ### Formula            LaTeX, plain-language reading, symbol meanings
+   ### Figure             concrete description of the diagram
+   ### Answer options     only when real lettered options were read
+   ### What is being asked
+## Image type            detected type + confidence wording
+## Extracted text        reading order; low-confidence lines tagged
+## Structure             tables / chart / relationships when present
+## Relationships         only observed or candidate links
+## Uncertainties         plain-language, each actionable
 [## User's question]    if the user supplied one
 ## Instruction for the AI
 ---
 prompt wrapper explaining this is a reconstruction, not the image
 ```
+
+Without a page reader the first section says so explicitly and any formula the
+text reader shattered into pieces is shown as `## Formula (fragments)`, marked as
+hints rather than a formula.
 
 Concise mode keeps type, summary, table header and relationships; text-only
 mode returns OCR text and nothing else. The app never claims concise mode is

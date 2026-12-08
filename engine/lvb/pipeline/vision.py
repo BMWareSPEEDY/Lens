@@ -388,6 +388,10 @@ def filled_shapes(img: Image.Image, *, min_area_frac: float = 0.0012,
                     "bbox": (x, y, cw, ch),
                     "area_frac": area / total,
                     "circularity": circularity if not is_ring else 0.0,
+                    # How much of the bounding box the contour fills. A circle
+                    # sits near pi/4 (0.79); a square sits near 1.0, which is how
+                    # a tile is told apart from an ellipse.
+                    "extent": round(area / max(1.0, cw * ch), 3),
                     "ink_density": round(ink_density, 3),
                     "colour": (int(mean_rgb[0]), int(mean_rgb[1]), int(mean_rgb[2])),
                     "contour": contour,

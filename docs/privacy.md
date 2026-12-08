@@ -34,7 +34,7 @@ by the user in the save dialog.
 | Destination | When | Data |
 | --- | --- | --- |
 | `127.0.0.1:<random port>` (engine) | always | image bytes, settings, Markdown result |
-| `127.0.0.1:11434` (Ollama) | only if model-assisted notes are enabled | downscaled PNG (≤1280 px) + OCR text |
+| `127.0.0.1:11434` (Ollama) | when the local page reader is on (default when the model is installed) | downscaled PNG (≤1600 px) |
 | PyPI / npm / crates.io | only when you install or update | package downloads |
 
 The engine binds to loopback only. It never binds `0.0.0.0`, so it is not
@@ -55,17 +55,18 @@ paths from the session temp directory, not image content.
 
 The Tauri shell writes its own process line (`engine started on …`) to stderr.
 
-## The optional vision model
+## The page reader
 
-When enabled (`LVB_ENABLE_VLM=1`, `lvb process --vlm`, or a request with
-`use_vlm`), the engine sends a downscaled copy of the image plus the OCR text to
-the configured Ollama URL — by default `http://127.0.0.1:11434`, i.e. this
-machine. If you point `LVB_OLLAMA_URL` at another host, that host receives the
-image; that is the only way image bytes can leave the machine, and it is opt-in.
+When a vision model is installed, the engine sends a downscaled copy of the image
+(no OCR text) to the configured Ollama URL — by default `http://127.0.0.1:11434`,
+i.e. this machine. It is on by default because it is what makes the output
+understandable; `LVB_ENABLE_VLM=0`, `lvb process --no-vlm`, or `use_vlm: false`
+on a job turns it off. If you point `LVB_OLLAMA_URL` at another host, that host
+receives the image; that is the only way image bytes can leave the machine.
 
-Model output is stored as `VlmNote` and rendered under **Model-assisted notes**,
-never as extracted text or a relationship. A failed model call is a warning,
-not a failed analysis.
+Model output is stored as a separate `Reading` and rendered under **What this
+image shows**, never as extracted text or a relationship. A failed model call is
+a warning, not a failed analysis.
 
 ## Redaction and sharing
 

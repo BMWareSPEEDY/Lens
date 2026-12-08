@@ -50,10 +50,21 @@ def _colour_name(rgb: tuple[int, int, int]) -> str:
 
 
 def _describe(circularity: float, aspect: float, outline: bool = False,
-              area_frac: float = 0.0) -> str:
+              area_frac: float = 0.0, extent: float = 0.0) -> str:
     roundness = min(aspect, 1 / aspect) if aspect > 0 else 0.0
     if outline and area_frac > 0.15:
         return "large outlined boundary"
+    # How much of its box the contour fills separates the shape families: an
+    # ellipse sits near pi/4 (0.79), a rectangle near 1.0. Doing this before
+    # looking at aspect is what keeps an elongated chloroplast an oval and a
+    # square tile a square on a non-square page.
+    if extent >= 0.86:
+        if 0.92 <= aspect <= 1.09:
+            return "outlined square" if outline else "square"
+        if roundness >= 0.55:
+            return "rounded outlined region" if outline else "rounded structure"
+    elif extent >= 0.65:
+        return "oval outlined region" if outline else "oval structure"
     if roundness >= 0.72:
         return "oval outlined region" if outline else "oval structure"
     if roundness >= 0.55:
@@ -123,10 +134,13 @@ def extract_diagram(
                 covered += max(0.0, ix1 - ix0) * max(0.0, iy1 - iy0)
             if bbox.area > 0 and covered / bbox.area > 0.5:
                 continue
-        x0, y0, x1, y1 = bbox.x0, bbox.y0, bbox.x1, bbox.y1
-        aspect = (x1 - x0) / max(1e-6, y1 - y0)
+        # Aspect must come from pixels: normalised coordinates are relative to
+        # two different page dimensions, so a square tile looks oval on a 4:3
+        # page and a circle looks square on a very wide one.
+        cw_px, ch_px = s["bbox"][2], s["bbox"][3]
+        aspect = cw_px / max(1.0, ch_px)
         label = _describe(s["circularity"], aspect, outline=s.get("outline", False),
-                          area_frac=s["area_frac"])
+                          area_frac=s["area_frac"], extent=s.get("extent", 0.0))
         colour = _colour_name(s["colour"])
         out.objects.append(
             Region(

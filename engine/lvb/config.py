@@ -53,8 +53,10 @@ class EngineConfig:
     enable_figures: bool = True
     enable_relationships: bool = True
 
-    # Vision-language model (optional, off by default; never used silently)
-    enable_vlm: bool = False
+    # Vision-language model: the page reader. Local, and on by default because
+    # it is what makes the output usable; it is skipped cleanly when the model
+    # is not installed. Set LVB_ENABLE_VLM=0 to turn it off.
+    enable_vlm: bool = True
     vlm_model: str = field(
         default_factory=lambda: os.environ.get("LVB_VLM_MODEL", "gemma4:e2b")
     )

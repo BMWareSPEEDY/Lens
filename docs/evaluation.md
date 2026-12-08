@@ -102,7 +102,6 @@ selectable.
 The motivating failure was a screenshot of a rotation/reflection question with
 five star options. The engine previously returned the paragraph but none of the
 five figures or their markers.
-
 `pipeline/diagrams/figures.py` now finds all five panels, names them (Mirage:
 "six-pointed star", p 0.76–0.92) and measures both markers from each figure's own
 centre:
@@ -121,6 +120,64 @@ are found from the pale fill of their arms where they merge into the star
 rather than presenting both as equal. `tests/test_figures.py` pins this table.
 
 ![The diagram sample in the app: detected type, one uncertainty and the edited output](assets/diagram.png)
+
+## The formula page: before and after the page reader
+
+A real screenshot of a single displayed formula (the Riemann zeta series) was the
+hard case: there is no prose to carry the meaning, so everything depends on the
+formula being reconstructed. The image is private and not in the repository;
+numbers below are from the development machine.
+
+Without the reader, the whole output for that page is:
+
+```
+## Image type
+Document or scanned page
+
+## Extracted text
+1     [low-confidence read]
+Ș(S) =  [low-confidence read]
+ns    [low-confidence read]
+n=1   [low-confidence read]
+
+### Visual regions
+- light blue oval structure at x 0.52–0.72, y 0.21–0.70    ← the Σ
+```
+
+Two low-confidence notes ask the user to verify `1` and `ns`. Nothing says what
+the page is. A text-only reader cannot act on this.
+
+With the reader (7.5 s total, 5.4 s of it the model), the same page starts:
+
+```
+## What this image shows
+_Read by the local vision model `gemma4:e2b` — a math formula._
+
+The page displays a mathematical equation defining the function $\zeta(s)$ as an
+infinite sum.
+
+### Formula
+- LaTeX: `\zeta(s) = \sum_{n=1}^{\infty} \frac{1}{n^s}`
+- In words: zeta of s equals sum from n equals 1 to infinity of 1 over n to the
+  power of s
+- Symbols: zeta(s): the function being defined. \sum_{n=1}^{∞}: sum from n = 1 to
+  infinity. \frac{1}{n^s}: one divided by n raised to the power of s.
+
+### What is being asked
+The page presents the definition of the Riemann zeta function as an infinite series.
+```
+
+The OCR text is still below as evidence, the two uncertainty notes about `1` and
+`ns` are dropped because the reading settles them, and the shattered pieces are
+not shown as a competing "formula". The `## Formula (fragments)` section only
+appears when no reading exists.
+
+What is deliberately not claimed: the model sometimes adds an interpretation the
+page does not print (one run called `ζ(s)` "the expected value"). The prompt now
+forbids naming a formula the page does not name, the output labels the whole
+section as interpretation, and the LaTeX is what should be trusted. On one run it
+also described the numerator `1` as "the starting value for the index n"; the
+symbol list is the least reliable field, and the LaTeX above it is the check.
 
 ## What this does not tell you
 
@@ -149,6 +206,16 @@ rather than presenting both as equal. `tests/test_figures.py` pins this table.
   cells and tick labels, and it re-reads a wide page tile by tile (4–5× slower).
 - **One image per run.** Memory use with several 40 MP images open at once has
   not been measured.
+- **The page reader is measured on a handful of pages.** Two maths pages, one
+  science worksheet, one chart, one error dialog. It reads printed formulas
+  correctly on all of them, but there is no accuracy figure over a corpus, no
+  test of handwriting or photographed paper, and it adds 5–8 s per page. A
+  different model will differ; `LVB_VLM_MODEL` changes it without code.
+- **The reader's prose can over-interpret.** Summary and symbol descriptions can
+  add a name or a purpose the page does not print. They are marked as
+  interpretation, and the LaTeX and OCR text are the checkable layer.
+- **Reader availability is environmental.** With no vision model installed the
+  output is honestly text-and-geometry only, which is much weaker on formulas.
 
 ## Reproducing
 
