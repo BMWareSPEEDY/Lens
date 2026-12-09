@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Local Vision Bridge",
+  "productName": "Lens",
   "version": "0.1.0",
-  "identifier": "dev.lvb.desktop",
+  "identifier": "dev.lens.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Local Vision Bridge",
+        "title": "Lens",
         "width": 1280,
         "height": 860,
         "minWidth": 960,
@@ -42,6 +42,6 @@
     ],
     "category": "Utility",
     "shortDescription": "Turn any image into AI-ready context, locally",
-    "longDescription": "Local Vision Bridge reconstructs the text, tables, charts and labelled structure in an image as structured Markdown you can paste into any AI chat. Everything runs on this Mac."
+    "longDescription": "Lens reconstructs the text, tables, charts and labelled structure in an image as structured Markdown you can paste into any AI chat. Everything runs on this Mac."
   }
 }

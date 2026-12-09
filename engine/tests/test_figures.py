@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from lvb.pipeline.diagrams.figures import _sector, find_figure_panels
+from lens.pipeline.diagrams.figures import _sector, find_figure_panels
 
 PRIVATE = Path(__file__).resolve().parents[2] / "samples" / "private" / "math_rotation.png"
 
@@ -39,7 +39,7 @@ def test_text_page_has_no_figures():
 @pytest.mark.skipif(not PRIVATE.exists(), reason="private acceptance image not available")
 def test_math_rotation_markers():
     """The acceptance case: five hexagrams with a circle and a cross each."""
-    from lvb.pipeline.diagrams.figures import extract_figures
+    from lens.pipeline.diagrams.figures import extract_figures
 
     img = Image.open(PRIVATE).convert("RGB")
     figures, notes = extract_figures(img)

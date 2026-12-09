@@ -1,6 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#151311"/>
-  <path d="M5 23h22" stroke="#f2ede3" stroke-width="1.5" stroke-linecap="round"/>
-  <path d="M6.5 23C8 15.5 11.7 11 16 11s8 4.5 9.5 12" fill="none" stroke="#e4683f" stroke-width="2.1" stroke-linecap="round"/>
-  <path d="M11 23v-5.6M16 23v-8.6M21 23v-5.6" stroke="#8d867b" stroke-width="1.1" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#221f1c" />
+      <stop offset="100%" stop-color="#121110" />
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e4683f" stop-opacity="0.15" />
+      <stop offset="50%" stop-color="#e4683f" stop-opacity="1" />
+      <stop offset="100%" stop-color="#f29a6b" stop-opacity="0.15" />
+    </linearGradient>
+  </defs>
+
+  <!-- macOS squircle plate -->
+  <rect width="1024" height="1024" rx="228" fill="url(#bg)" />
+  <rect x="24" y="24" width="976" height="976" rx="206" fill="none" stroke="#36312c" stroke-width="4" />
+
+  <!-- Minimal optical viewfinder frame -->
+  <path d="M248 372V284a36 36 0 0 1 36-36h88" fill="none" stroke="#f4efe4" stroke-width="32" stroke-linecap="round" />
+  <path d="M776 372V284a36 36 0 0 0-36-36h-88" fill="none" stroke="#f4efe4" stroke-width="32" stroke-linecap="round" />
+  <path d="M248 652v88a36 36 0 0 0 36 36h88" fill="none" stroke="#f4efe4" stroke-width="32" stroke-linecap="round" />
+  <path d="M776 652v88a36 36 0 0 1-36 36h-88" fill="none" stroke="#f4efe4" stroke-width="32" stroke-linecap="round" />
+
+  <!-- Subtle text-structure lines inside viewfinder -->
+  <rect x="356" y="388" width="312" height="28" rx="14" fill="#f4efe4" opacity="0.28" />
+  <rect x="356" y="608" width="224" height="28" rx="14" fill="#f4efe4" opacity="0.28" />
+
+  <!-- Safelight optical scan line -->
+  <rect x="196" y="492" width="632" height="40" rx="20" fill="url(#beam)" />
+  <rect x="312" y="498" width="400" height="28" rx="14" fill="#e4683f" />
 </svg>

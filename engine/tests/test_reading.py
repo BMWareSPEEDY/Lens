@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from lvb.ir import (
+from lens.ir import (
     BBox,
     Document,
     EngineInfo,
@@ -19,8 +19,8 @@ from lvb.ir import (
     Region,
     SceneInfo,
 )
-from lvb.pipeline.export import markdown as exporter
-from lvb.pipeline.vlm.ollama import parse_reading
+from lens.pipeline.export import markdown as exporter
+from lens.pipeline.vlm.ollama import parse_reading
 
 READER_ANSWER = json.dumps(
     {

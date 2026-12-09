@@ -4,19 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Local Vision Bridge</title>
+    <title>Lens</title>
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
     <header class="topbar" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-          <path class="mark-deck" d="M3 23h26" />
-          <path class="mark-arch" d="M5.5 23C7.2 13.6 11.6 8.5 16 8.5S24.8 13.6 26.5 23" />
-          <path class="mark-hangers" d="M11 23v-7.2M16 23V8.5M21 23v-7.2" />
-        </svg>
+        <img class="mark" src="/app-icon.png" alt="" aria-hidden="true" />
         <div class="wordmark" data-tauri-drag-region>
-          <h1 data-tauri-drag-region>Local Vision Bridge</h1>
+          <h1 data-tauri-drag-region>Lens</h1>
           <p class="tagline" data-tauri-drag-region>
             Image <span class="arrow">→</span> context
             <span class="tagline-dot" aria-hidden="true"></span>
@@ -32,9 +28,8 @@
           </svg>
           No upload
         </span>
-        <span class="engine" id="engine-status" data-state="waiting">
+        <span class="engine" id="engine-status" data-state="waiting" data-tooltip="Starting engine…" aria-label="Starting engine…">
           <span class="dot" aria-hidden="true"></span>
-          <span id="engine-text">Starting engine…</span>
         </span>
       </div>
     </header>
@@ -94,14 +89,6 @@
           </div>
           <figcaption id="preview-meta"></figcaption>
         </figure>
-
-        <div class="samples" id="samples" hidden>
-          <div class="samples-head">
-            <p class="samples-title">Specimens</p>
-            <p class="samples-sub">No image handy? Start from a sample.</p>
-          </div>
-          <div class="sample-row" id="sample-row"></div>
-        </div>
       </section>
 
       <section class="pane result-pane" aria-labelledby="result-title">

@@ -12,13 +12,13 @@ import io
 import pytest
 from PIL import Image, ImageDraw
 
-from lvb.errors import (
+from lens.errors import (
     CorruptImageError,
     ImageTooLargeError,
     ImageTooSmallError,
     UnsupportedFormatError,
 )
-from lvb.ir import (
+from lens.ir import (
     BBox,
     Document,
     EngineInfo,
@@ -28,12 +28,12 @@ from lvb.ir import (
     Table,
     TableCell,
 )
-from lvb.pipeline.classification.classifier import classify
-from lvb.pipeline.export import markdown as exporter
-from lvb.pipeline.image_io.loader import load_image
-from lvb.pipeline.ocr.base import OcrLine
-from lvb.pipeline.relationships import relations
-from lvb.pipeline.validation.validator import validate
+from lens.pipeline.classification.classifier import classify
+from lens.pipeline.export import markdown as exporter
+from lens.pipeline.image_io.loader import load_image
+from lens.pipeline.ocr.base import OcrLine
+from lens.pipeline.relationships import relations
+from lens.pipeline.validation.validator import validate
 
 
 def _png(size=(400, 300), colour="white") -> bytes:
@@ -70,7 +70,7 @@ def test_loader_normalises_mode_and_reports_meta():
 
 
 def test_loader_enforces_pixel_limit():
-    from lvb.config import Limits
+    from lens.config import Limits
 
     limits = Limits(max_pixels=1000)
     with pytest.raises(ImageTooLargeError):
@@ -95,7 +95,7 @@ def test_bbox_rejects_inverted_box():
 
 
 def test_confidence_band_thresholds():
-    from lvb.ir import confidence_band
+    from lens.ir import confidence_band
 
     assert confidence_band(0.95) == "high"
     assert confidence_band(0.70) == "medium"
@@ -246,7 +246,7 @@ def test_merge_lines_recovers_the_direction_of_a_staircase_stroke():
     large outline it happens to touch, and a label points at the whole cell
     outline instead of the organelle beside it.
     """
-    from lvb.pipeline.vision import Segment, merge_lines
+    from lens.pipeline.vision import Segment, merge_lines
 
     fragments = []
     for i in range(8):
@@ -265,7 +265,7 @@ def test_merge_lines_recovers_the_direction_of_a_staircase_stroke():
 
 def test_merge_lines_keeps_parallel_strokes_apart():
     """Two separate rules 40 px apart must not become one."""
-    from lvb.pipeline.vision import Segment, merge_lines
+    from lens.pipeline.vision import Segment, merge_lines
 
     merged = merge_lines(
         [

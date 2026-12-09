@@ -59,7 +59,7 @@ impl EngineState {
                     error: Some(
                         "Could not find the Python engine environment. Expected \
                          engine/.venv/bin/python in the project, or set \
-                         LVB_ENGINE_PYTHON to a Python 3.13 interpreter with the \
+                         LENS_ENGINE_PYTHON to a Python 3.13 interpreter with the \
                          engine dependencies installed."
                             .to_string(),
                     ),
@@ -70,7 +70,7 @@ impl EngineState {
 
         match spawn_engine(&python, port, &token) {
             Ok(child) => {
-                eprintln!("[lvb] engine started on {base_url} using {}", python.display());
+                eprintln!("[lens] engine started on {base_url} using {}", python.display());
                 Self {
                     base_url,
                     token,
@@ -137,13 +137,13 @@ fn python_in(engine: &Path) -> Option<PathBuf> {
 }
 
 fn find_python() -> Option<PathBuf> {
-    if let Ok(explicit) = std::env::var("LVB_ENGINE_PYTHON") {
+    if let Ok(explicit) = std::env::var("LENS_ENGINE_PYTHON") {
         let path = PathBuf::from(explicit);
         if path.is_file() {
             return Some(path);
         }
         eprintln!(
-            "[lvb] LVB_ENGINE_PYTHON is set but does not point at a file: {}",
+            "[lens] LENS_ENGINE_PYTHON is set but does not point at a file: {}",
             path.display()
         );
     }
@@ -173,8 +173,8 @@ fn find_python() -> Option<PathBuf> {
 fn spawn_engine(python: &Path, port: u16, token: &str) -> std::io::Result<Child> {
     let mut command = Command::new(python);
     command
-        .args(["-m", "lvb.cli", "serve", "--port", &port.to_string()])
-        .env("LVB_API_TOKEN", token)
+        .args(["-m", "lens.cli", "serve", "--port", &port.to_string()])
+        .env("LENS_API_TOKEN", token)
         .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .stdin(Stdio::null());
@@ -184,7 +184,7 @@ fn spawn_engine(python: &Path, port: u16, token: &str) -> std::io::Result<Child>
     }
 
     // Keep the engine's output somewhere inspectable instead of swallowing it.
-    let log_path = std::env::temp_dir().join("lvb-engine.log");
+    let log_path = std::env::temp_dir().join("lens-engine.log");
     match std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -211,7 +211,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![engine_info])
         .build(tauri::generate_context!())
-        .expect("failed to build the Local Vision Bridge window");
+        .expect("failed to build the Lens window");
 
     app.run(|handle, event| {
         if let RunEvent::ExitRequested { .. } = event {

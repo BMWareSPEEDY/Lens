@@ -3,18 +3,18 @@
     "screenshot"
   ],
   "text": [
-    "Terminal - local-vision-bridge",
-    "$ python -m lvb.cli process samples/input/worksheet.png",
+    "Terminal - lens",
+    "$ python -m lens.cli process samples/input/worksheet.png",
     "Loading image... ok",
     "Running OCR...",
     "Traceback (most recent call last):",
-    "File \"lvb/cli.py\", line 84, in process",
+    "File \"lens/cli.py\", line 84, in process",
     "result = pipeline.run (path)",
     "ValueError: unsupported image mode 'RGBA'",
     "Suggested fix: convert the image to RGB before OCR.",
     "Error details",
     "Stage: 3 of 7 (OCR)",
-    "Code: LVB_E_IMAGE_MODE",
+    "Code: LENS_E_IMAGE_MODE",
     "Dismiss",
     "Copy log"
   ],

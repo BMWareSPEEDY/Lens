@@ -1,13 +1,13 @@
 [package]
-name = "local-vision-bridge"
+name = "lens"
 version = "0.1.0"
 description = "Turn any image into AI-ready context, locally"
-authors = ["Local Vision Bridge"]
+authors = ["Lens"]
 edition = "2021"
 rust-version = "1.77.2"
 
 [lib]
-name = "lvb_desktop_lib"
+name = "lens_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

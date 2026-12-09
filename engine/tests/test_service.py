@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from lvb.config import EngineConfig
-from lvb.service import create_app
+from lens.config import EngineConfig
+from lens.service import create_app
 
 SAMPLES = Path(__file__).resolve().parents[2] / "samples" / "input"
 
@@ -144,10 +144,10 @@ def test_samples_are_listed_and_served(client):
 
 
 def test_token_is_required_when_configured(monkeypatch):
-    monkeypatch.setenv("LVB_API_TOKEN", "secret-token")
+    monkeypatch.setenv("LENS_API_TOKEN", "secret-token")
     with TestClient(create_app()) as guarded:
         assert guarded.get("/api/health").status_code == 401
-        ok = guarded.get("/api/health", headers={"X-LVB-Token": "secret-token"})
+        ok = guarded.get("/api/health", headers={"X-Lens-Token": "secret-token"})
         assert ok.status_code == 200
         # <img> tags cannot send headers, so a query token is accepted too.
         query = guarded.get("/api/health?token=secret-token")

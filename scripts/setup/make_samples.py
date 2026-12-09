@@ -170,14 +170,14 @@ def screenshot() -> Image.Image:
     d = ImageDraw.Draw(img)
 
     d.rectangle([0, 0, W, 56], fill=(52, 58, 70))
-    d.text((22, 16), "Terminal — local-vision-bridge", font=font(BOLD, 22), fill="white")
+    d.text((22, 16), "Terminal — lens", font=font(BOLD, 22), fill="white")
 
     lines = [
-        ("$ python -m lvb.cli process samples/input/worksheet.png", (200, 200, 200)),
+        ("$ python -m lens.cli process samples/input/worksheet.png", (200, 200, 200)),
         ("Loading image ... ok", (170, 220, 170)),
         ("Running OCR ...", (200, 200, 200)),
         ("Traceback (most recent call last):", (240, 120, 120)),
-        ('  File "lvb/cli.py", line 84, in process', (240, 150, 150)),
+        ('  File "lens/cli.py", line 84, in process', (240, 150, 150)),
         ("    result = pipeline.run(path)", (240, 150, 150)),
         ("ValueError: unsupported image mode 'RGBA'", (240, 120, 120)),
         ("", (0, 0, 0)),
@@ -191,7 +191,7 @@ def screenshot() -> Image.Image:
     d.rectangle([640, 430, 1050, 640], fill=(255, 255, 255), outline=(200, 202, 208), width=2)
     d.text((662, 448), "Error details", font=font(BOLD, 22), fill=(30, 30, 30))
     d.text((662, 486), "Stage: 3 of 7 (OCR)", font=font(REG, 20), fill=(70, 70, 70))
-    d.text((662, 516), "Code: LVB_E_IMAGE_MODE", font=font(REG, 20), fill=(70, 70, 70))
+    d.text((662, 516), "Code: LENS_E_IMAGE_MODE", font=font(REG, 20), fill=(70, 70, 70))
     d.rectangle([662, 560, 800, 606], fill=(56, 120, 220))
     d.text((692, 572), "Copy log", font=font(BOLD, 20), fill="white")
     d.rectangle([820, 560, 940, 606], outline=(160, 160, 170), width=2)

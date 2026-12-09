@@ -1,15 +1,14 @@
 """Regression check for the four bundled samples.
 
-The point is drift detection, not vanity. These summaries are the promise the
-README makes: what each sample is classified as, which text is read, what the
-table contains, and which relationships the engine is willing to assert. If an
-OCR bump, a threshold change or a refactor quietly changes one of those, this
-test fails and someone has to look.
+Drift detection. The snapshots record what each sample is classified as, which
+text is read, what the table contains and which relationships are asserted. If
+an OCR bump, a threshold change or a refactor changes one of those, this test
+fails and someone has to look.
 
 Expected files are keyed by file name in `samples/expected/`. To review and
 freeze a deliberate change:
 
-    LVB_UPDATE_EXPECTED=1 .venv/bin/python -m pytest tests/test_samples.py
+    LENS_UPDATE_EXPECTED=1 .venv/bin/python -m pytest tests/test_samples.py
 
 Then read the diff before committing it.
 """
@@ -22,13 +21,13 @@ from pathlib import Path
 
 import pytest
 
-from lvb.config import EngineConfig
-from lvb.pipeline.runner import Pipeline
+from lens.config import EngineConfig
+from lens.pipeline.runner import Pipeline
 
 ROOT = Path(__file__).resolve().parents[2]
 INPUT = ROOT / "samples" / "input"
 EXPECTED = ROOT / "samples" / "expected"
-UPDATE = os.environ.get("LVB_UPDATE_EXPECTED") == "1"
+UPDATE = os.environ.get("LENS_UPDATE_EXPECTED") == "1"
 SAMPLES = sorted(p.name for p in INPUT.glob("*.png"))
 
 # These samples pin text and geometry, so the page reader is off: it is a model
@@ -74,7 +73,7 @@ def test_sample_matches_expected(name):
         expected_path.write_text(json.dumps(actual, indent=2) + "\n", encoding="utf-8")
 
     assert expected_path.exists(), (
-        f"missing {expected_path}; run LVB_UPDATE_EXPECTED=1 pytest tests/test_samples.py"
+        f"missing {expected_path}; run LENS_UPDATE_EXPECTED=1 pytest tests/test_samples.py"
     )
     expected = json.loads(expected_path.read_text(encoding="utf-8"))
     assert actual == expected

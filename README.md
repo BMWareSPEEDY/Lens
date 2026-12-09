@@ -1,179 +1,151 @@
-# Local Vision Bridge
+# Lens
 
-Turn a screenshot, diagram, chart, worksheet or document into structured,
-AI-ready Markdown — without uploading the image.
+One image in, Markdown out, on your Mac. Lens reads a screenshot, diagram,
+chart, worksheet or scan and rebuilds its text, tables, chart axes and labelled
+structure as Markdown you can paste into any chat.
 
-Local Vision Bridge is a macOS desktop utility. You give it an image; it gives
-you text, tables, chart structure and labelled relationships as Markdown you
-paste into any text-only AI chat. OCR, layout analysis and structure
-reconstruction all run on your machine.
+I built it for the case where a chat model cannot take an image. OCR alone gives
+you a wall of words; the useful part is the structure around them: which numbers
+form a row, which label points at which shape, and what the software is not sure
+about.
 
-![The worksheet sample analysed locally](docs/assets/worksheet.png)
+## What it does
+
+- Text in reading order, with low-confidence lines marked.
+- Ruled tables rebuilt cell by cell. Borderless ones are inferred when at least
+  three rows of three columns line up.
+- Charts: type, title, axis labels, ticks, legend and series colours. Values are
+  never guessed from pixels.
+- Diagrams: a label is linked to a shape only with a leader line or containment.
+  Proximity alone produces a note, not a relationship.
+- Worksheet figures: circle and cross markers are measured from the figure's
+  own centre.
+- Optional local page reader (an Ollama vision model) explains what the page
+  says. It sits in its own section, separate from extracted text.
+- Three outputs: Detailed, Concise, Text only. The textarea is the edit surface
+  and what is in it is what gets copied.
+
+OCR, layout, structure and validation all run locally. The only network call is
+to the Ollama URL you configure, and only when the page reader is on.
 
 ## Status
 
-Working MVP, developed against the four bundled samples.
+Working MVP, built against four synthetic samples plus one private maths
+screenshot. 80 engine tests pass.
 
-| Sample | Detected as | Structure recovered | Time (M5 Pro) |
+| Sample | Detected as | Recovered | Time (M5 Pro) |
 | --- | --- | --- | --- |
 | `diagram_plant_cell.png` | Diagram (85%) | 6 label→shape links (5 observed, 1 candidate), 1 containment | ~0.47 s |
 | `chart_temperature.png` | Chart (100%) | line chart, axis labels and ticks, 2 named series | ~0.33 s |
-| `worksheet_science.png` | Worksheet + Table (70%) | 5×3 table reconstructed exactly, 26 text lines in order | ~0.60 s |
+| `worksheet_science.png` | Worksheet + Table (70%) | 5×3 table, 26 text lines in order | ~0.60 s |
 | `screenshot_error.png` | Screenshot (73%) | terminal text, 14/14 lines exact | ~0.45 s |
 
-A private screenshot of a rotation/reflection question is also pinned: five
-star options, each with a circle and a cross located from the figure's own
-centre. 76 automated tests pass, including a frozen summary of every sample and
-that figure table. See [docs/evaluation.md](docs/evaluation.md) for the method
-and [docs/product-spec.md](docs/product-spec.md) for scope.
+The private screenshot pins figure and marker detection: five star options, each
+with a circle and a cross located from the figure itself.
 
 ## Requirements
 
-- macOS (developed on macOS 27 / Apple M5 Pro; other platforms untested)
+- macOS (developed on macOS 27, Apple M5 Pro; other platforms untested)
 - Python 3.12–3.13
-- Node 20+ and Rust 1.77+ (for the desktop shell)
+- Node 20+ and Rust 1.77+ for the desktop shell
 - Optional: [cactus-compute](https://pypi.org/project/cactus-compute/) for the
-  local Mirage model (scene description, figure naming)
-- Recommended: [Ollama](https://ollama.com) with a vision model. The local page
-  reader uses it to explain what the image *says*, which is most of the value.
-  Without it the output is text and geometry only.
-- Recommended once, if you use the reader: `ollama pull gemma4:e2b` (7.5 GB).
-  Any vision model works; set `LVB_VLM_MODEL` to choose one.
+  Mirage model (scene summary, figure naming)
+- Recommended: [Ollama](https://ollama.com) with a vision model for the page
+  reader. Without it the output is text and geometry only.
 
 ## Quick start
-
-The engine is usable on its own from the command line.
 
 ```bash
 cd engine
 python3.13 -m venv .venv          # or: uv venv --python 3.13 .venv
 .venv/bin/pip install -e ".[dev]" # or: uv pip install -e ".[dev]"
-.venv/bin/pip install -e ".[vision]"  # optional: Cactus Mirage (scene + figures)
-.venv/bin/python -m lvb.cli doctor
+.venv/bin/pip install -e ".[vision]"  # optional: Cactus Mirage
+.venv/bin/python -m lens.cli doctor
 ```
 
 Analyse an image:
 
 ```bash
-.venv/bin/python -m lvb.cli process ../samples/input/diagram_plant_cell.png
-.venv/bin/python -m lvb.cli process ../samples/input/worksheet_science.png --mode concise
-.venv/bin/python -m lvb.cli process ../samples/input/chart_temperature.png --json out.json
+.venv/bin/python -m lens.cli process ../samples/input/diagram_plant_cell.png
+.venv/bin/python -m lens.cli process ../samples/input/worksheet_science.png --mode concise
+.venv/bin/python -m lens.cli process ../samples/input/chart_temperature.png --json out.json
 ```
 
-Run the checks:
-
-```bash
-.venv/bin/python -m pytest
-.venv/bin/python -m lvb.cli bench ../samples/input
-```
-
-Start the desktop app:
+Desktop app:
 
 ```bash
 cd ../apps/desktop
 npm install
-npm run app        # launches Tauri, which starts the Python engine itself
+npm run app        # Tauri starts the Python engine itself
 ```
 
-The shell finds `engine/.venv/bin/python` automatically. Override with
-`LVB_ENGINE_PYTHON=/path/to/python`. Engine logs go to
-`$TMPDIR/lvb-engine.log`.
+The shell finds `engine/.venv/bin/python` on its own. Override it with
+`LENS_ENGINE_PYTHON=/path/to/python`. Engine log: `$TMPDIR/lens-engine.log`.
 
-### Using it
+## Configuration
 
-- Drop an image, paste with ⌘V, or pick one of the samples.
-- Analysis starts immediately and shows the seven processing stages.
-- Review the amber **Review before sharing** notes first.
-- Switch between **Detailed**, **Concise** and **Text only**; edit the textarea
-  freely — what is in the box is what gets copied.
-- **Copy context**, **Export .md**, or **Clear** to delete the image and result.
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `LENS_ENGINE_PYTHON` | `engine/.venv/bin/python` | Interpreter the desktop shell starts |
+| `LENS_OCR_BACKEND` | `auto` | `apple_vision`, `mirage`, `rapidocr` or `tesseract` |
+| `LENS_ENABLE_VLM` | `1` | Local page reader on or off |
+| `LENS_VLM_MODEL` | `gemma4:e2b` | Ollama model used for the reading |
+| `LENS_OLLAMA_URL` | `http://127.0.0.1:11434` | Page reader endpoint |
+| `LENS_MIRAGE_VISION` | `1` | Mirage scene and object stage |
+| `LENS_MIRAGE_TILE_PX` | `512` | Tile width for wide pages |
+| `LENS_MIRAGE_LANGUAGE` | unset | Language hint for Mirage text |
+| `LENS_API_TOKEN` | unset | Token the shell sets for the HTTP API |
+| `LENS_UPDATE_EXPECTED` | unset | Rewrite the sample snapshots |
 
-## How it works
+CLI flags: `--no-vlm`, `--vlm`, `--mode`, `--type`, `--question`, `--json`,
+`--timings`. The API takes `use_vlm: false` per job.
 
+## Tests
+
+```bash
+cd engine
+.venv/bin/python -m pytest
+.venv/bin/python -m lens.cli bench ../samples/input
 ```
-image → validate/normalise → preprocess → OCR + layout → classify
-      → specialised extraction (table | chart | diagram)
-      → Mirage scene/objects → drawn figures + markers
-      → relationships → local page reader → validate IR → Markdown
+
+The desktop UI check drives the built frontend in Chrome:
+
+```bash
+cd apps/desktop
+npm run dev &
+node scripts/ui-check.mjs
 ```
 
-Text is read by the best local reader present: Apple Vision on macOS, else the
-tiled Mirage reader, else RapidOCR (`LVB_OCR_BACKEND` forces one). Mirage also
-names the scene and describes objects, and names each drawn figure; marker
-positions are measured geometrically because the model cannot place them
-reliably.
+## Limitations
 
-Then, when a vision model is installed in Ollama, a second local model reads the
-page and explains it: the question as printed, the formula in LaTeX and in words,
-what the diagram contains, the answer options, and what is being asked. That
-reading leads the Markdown; the OCR text and measured geometry stay underneath it
-as the checkable evidence, and the reading is always labelled as interpretation.
-It adds about 2–8 s, depending on the page. Without it, the output starts with a plain note that no
-semantic reading was produced.
+- One image per session. No library, history or batch mode.
+- Synthetic samples only. Photos of paper, handwriting and scans are untested.
+- Charts give axes, ticks and series colours, not plotted values.
+- Borderless tables stop at aligned columns; merged cells are not handled.
+- Figure markers are validated on printed star options. Crosses are reported as
+  less certain than circles.
+- Mirage's text reader is Latin-only and weaker than Apple Vision on small print.
+- Rotate works; crop and region selection do not exist yet.
+- The packaged `.app` does not bundle Python. `npm run app` is the supported
+  path for now.
+- Redaction means editing the output text, not drawing over the image.
 
-Three rules shape the output:
-
-1. **Never invent a value.** Chart tick labels are read; plotted values are not
-   estimated from pixels, and the output says so.
-2. **Separate observation from interpretation.** Relationships carry a status
-   (`observed` / `candidate` / `uncertain`) and an evidence basis (`arrow`,
-   `geometry`, `alignment`, `vlm`, …). The page reader's output is stored as a
-   separate `Reading` and labelled as interpretation.
-3. **Prefer silence to a guess.** A label is only linked to a shape through a
-   leader line or containment. Proximity alone produces an uncertainty note,
-   never a relationship.
-
-The full design is in [docs/architecture.md](docs/architecture.md).
-
-## Privacy
-
-- The HTTP API binds to `127.0.0.1` on a random port with a per-run token.
-- Images live in a private temp directory and are deleted on **Clear**, on
-  session end, or when the engine stops.
-- Nothing is written to ordinary logs; the engine log records startup only.
-- The default pipeline makes no network requests. Ollama is only contacted when
-  the local page reader is on (the default when a model is installed), and only
-  at `127.0.0.1:11434` unless you point `LVB_OLLAMA_URL` elsewhere.
-- Copy and export are the only ways content leaves the app.
-
-Details and the threat model: [docs/privacy.md](docs/privacy.md).
-
-## Repository layout
+## Layout
 
 ```
 engine/                 Python engine: pipeline, IR, exporter, HTTP service
-  lvb/pipeline/         one module per stage, plus vision and VLM helpers
-  lvb/service/api.py    loopback FastAPI service used by the desktop shell
-  tests/                unit + API tests
+  lens/pipeline/        one module per stage, plus vision and VLM helpers
+  lens/service/api.py   loopback FastAPI service used by the desktop shell
+  tests/                unit and API tests
 apps/desktop/           Tauri v2 shell: Rust supervisor + TypeScript UI
 samples/input/          four synthetic samples, no personal data
 scripts/setup/          sample and icon generators
-docs/                   spec, architecture, privacy, evaluation
-models/                 notes on local models (no binaries committed)
+models/                 local model notes (no binaries committed)
 ```
-
-## Known limitations
-
-- One image per session; there is no library, history or batch mode.
-- Diagram relationships cover leader lines and containment. Dashed/implied
-  grouping and connector-less association are reported as uncertain.
-- Charts yield type, title, axis labels, ticks, legend, series colours and a
-  coarse trend direction — not the underlying data points.
-- Borderless tables are handled conservatively; complex merged cells are not.
-- Figure markers are validated on printed star options; hand-drawn or
-  perspective-skewed figures are untested. Crosses are reported as less certain
-  than circles because their outline merges into the figure.
-- Mirage's text reader is Latin-only and weaker than Apple Vision on dense small
-  print; it is a fallback where Apple Vision is unavailable.
-- Rotate is supported; crop/region selection is not implemented yet.
-- The packaged `.app` does not bundle the Python runtime automatically; `npm
-  run app` is the supported path today.
-- Redaction is done by editing the output text; there is no click-to-redact
-  layer over the image yet.
 
 ## Roadmap
 
-1. Bundle the engine for a double-clickable app, with a first-run model check.
-2. Multi-image sessions and a small local library the user opts into.
-3. Region-level redaction and per-field editing.
-4. Layout and table models (`rapid-layout`, `rapid-table`) behind config flags.
+1. Bundle the engine so the app runs from a double click.
+2. Multi-image sessions and a small opt-in local library.
+3. Region redaction and per-field editing.
+4. Try `rapid-layout` and `rapid-table` behind config flags.

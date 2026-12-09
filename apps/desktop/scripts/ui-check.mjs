@@ -1,11 +1,11 @@
 /**
  * UI smoke check against the Vite dev server (browser mode, engine on 8765).
  *
- *   engine/.venv/bin/python -m lvb.cli serve --port 8765 &
+ *   engine/.venv/bin/python -m lens.cli serve --port 8765 &
  *   npm run dev &
  *   node scripts/ui-check.mjs
  *
- * Screenshots land in $TMPDIR/lvb-ui/. Uses the installed Chrome rather than
+ * Screenshots land in $TMPDIR/lens-ui/. Uses the installed Chrome rather than
  * downloading a browser.
  */
 import { chromium } from "playwright";
@@ -13,7 +13,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-const out = join(tmpdir(), "lvb-ui");
+const out = join(tmpdir(), "lens-ui");
 await mkdir(out, { recursive: true });
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });

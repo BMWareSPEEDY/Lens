@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import "./styles.css";
 
 /* The desktop shell runs the webview under the traffic lights, so the header
-   needs room for them. Browser mode (UI work against `lvb serve`) does not. */
+   needs room for them. Browser mode (UI work against `lens serve`) does not. */
 if ("__TAURI_INTERNALS__" in window) {
   document.documentElement.dataset.shell = "tauri";
 }
@@ -66,7 +66,7 @@ class Api {
 
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
-    if (this.token) headers.set("X-LVB-Token", this.token);
+    if (this.token) headers.set("X-Lens-Token", this.token);
     const response = await fetch(this.base + path, { ...init, headers });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
@@ -108,7 +108,6 @@ const $ = <T extends HTMLElement>(id: string): T => {
 
 const el = {
   engineStatus: $("engine-status"),
-  engineText: $("engine-text"),
   workspace: $("workspace"),
   dropzone: $("dropzone"),
   choose: $<HTMLButtonElement>("choose-image"),
@@ -118,8 +117,6 @@ const el = {
   preview: $<HTMLImageElement>("preview"),
   previewWrap: $("preview-wrap"),
   previewMeta: $("preview-meta"),
-  samples: $("samples"),
-  sampleRow: $("sample-row"),
   emptyResult: $("empty-result"),
   work: $("work"),
   stages: $<HTMLOListElement>("stages"),
@@ -210,14 +207,13 @@ async function boot(): Promise<void> {
       "No local page reader found. Install a vision model in Ollama for a " +
       "semantic reading of the page; text and geometry still work.";
   }
-  await loadSamples();
 }
 
 async function engineInfo(): Promise<EngineInfo> {
   if ("__TAURI_INTERNALS__" in window) {
     return await invoke<EngineInfo>("engine_info");
   }
-  // Plain browser mode: useful for UI work against `lvb serve`.
+  // Plain browser mode: useful for UI work against `lens serve`.
   return {
     base_url: "http://127.0.0.1:8765",
     token: "",
@@ -247,71 +243,37 @@ async function waitForHealth(): Promise<Health | null> {
   return null;
 }
 
-function setEngine(state: "waiting" | "ready" | "error", text: string): void {
+function setEngine(state: "waiting" | "ready" | "error", _text?: string): void {
   el.engineStatus.dataset.state = state;
-  el.engineText.textContent = text;
-}
-
-/* --------------------------------------------------------------- samples */
-
-async function loadSamples(): Promise<void> {
-  try {
-    const body = await api!.request<{ samples: { name: string; url: string }[] }>(
-      "/api/samples",
-    );
-    if (!body.samples.length) return;
-    el.sampleRow.replaceChildren(
-      ...body.samples.map((sample) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = sampleLabel(sample.name);
-        button.addEventListener("click", () => void useSample(sample.name, button));
-        return button;
-      }),
-    );
-    el.samples.hidden = false;
-  } catch {
-    /* samples are a convenience, never a requirement */
-  }
-}
-
-function sampleLabel(name: string): string {
-  const known: Record<string, string> = {
-    "diagram_plant_cell.png": "Biology diagram",
-    "chart_temperature.png": "Line chart",
-    "worksheet_science.png": "Science worksheet",
-    "screenshot_error.png": "Error screenshot",
-  };
-  return (
-    known[name] ??
-    name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ")
-  );
-}
-
-async function useSample(name: string, button: HTMLButtonElement): Promise<void> {
-  if (!api || busy) return;
-  button.disabled = true;
-  try {
-    const response = await fetch(`${api.base}/api/samples/${encodeURIComponent(name)}`, {
-      headers: api.token ? { "X-LVB-Token": api.token } : {},
-    });
-    if (!response.ok) throw new ApiError("sample could not be loaded", response.status);
-    const blob = await response.blob();
-    await useFile(new File([blob], name, { type: blob.type || "image/png" }));
-  } catch (error) {
-    showError("That sample could not be opened", messageOf(error));
-  } finally {
-    button.disabled = false;
-  }
+  const label =
+    state === "ready"
+      ? "Ready"
+      : state === "error"
+        ? "Engine offline"
+        : "Starting engine…";
+  el.engineStatus.dataset.tooltip = label;
+  el.engineStatus.setAttribute("aria-label", label);
 }
 
 /* ------------------------------------------------------------------ image */
+
+const MAX_FILE_BYTES = 40 * 1024 * 1024;
 
 async function useFile(file: File): Promise<void> {
   if (!api) return;
   if (!file.type.startsWith("image/")) {
     showError("That file is not an image", `${file.name} (${file.type || "unknown type"})`);
     return;
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    const mb = (file.size / (1024 * 1024)).toFixed(1);
+    showError("Image is too large", `${file.name} is ${mb} MB. The limit is 40 MB.`);
+    return;
+  }
+  if (busy && currentJobId) {
+    runToken++;
+    void api.request(`/api/jobs/${currentJobId}/cancel`, { method: "POST" }).catch(() => {});
+    busy = false;
   }
   clearError();
   try {
@@ -332,7 +294,6 @@ function setImage(info: ImageInfo, keepSettings = false): void {
   el.previewMeta.textContent = `${info.filename} · ${info.width} × ${info.height}`;
   el.replace.hidden = false;
   el.rotate.hidden = false;
-  el.samples.hidden = true;
   el.emptyResult.hidden = true;
   el.work.hidden = false;
   outputs = {};
@@ -360,7 +321,6 @@ function resetToEmpty(): void {
   el.replace.hidden = true;
   el.rotate.hidden = true;
   el.cancel.hidden = true;
-  el.samples.hidden = el.sampleRow.childElementCount === 0;
   el.emptyResult.hidden = false;
   el.work.hidden = true;
   el.stages.replaceChildren();

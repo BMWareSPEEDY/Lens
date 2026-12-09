@@ -11,7 +11,7 @@ from itertools import pairwise
 
 import pytest
 
-from lvb.pipeline.mirage.ocr import _Fragment, plan_tiles, stitch
+from lens.pipeline.mirage.ocr import _Fragment, plan_tiles, stitch
 
 
 def test_single_tile_for_small_image():
